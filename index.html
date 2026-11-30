@@ -109,6 +109,12 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .artbox svg{display:block;width:100%;height:auto}
 .artcap{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(10,30,25,.62));
   color:#fff;font-size:11px;padding:16px 14px 8px}
+.photogallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.photogallery figure{margin:0;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#f7faf8;
+  display:flex;flex-direction:column}
+.photogallery figure img{display:block;width:100%;height:auto;object-fit:contain}
+.photogallery figcaption{font-size:11px;color:var(--muted);padding:7px 10px;line-height:1.4;background:var(--card)}
+@media(max-width:560px){.photogallery{grid-template-columns:1fr}}
 .navcta{display:inline-flex;align-items:center;gap:8px;background:var(--green);color:#fff;border:none;
   border-radius:9px;padding:10px 18px;font-size:13px;cursor:pointer;margin-bottom:16px;font-weight:600}
 .navcta:hover{background:var(--green-d)}
@@ -430,9 +436,21 @@ function photoFor(r,s,small){
   const list=(typeof PHOTOS!=='undefined'&&PHOTOS[r.id])||[];
   if(!list.length)return small?'':artSvg(r,s,true);
   let f=list[0];
-  if(r.id==='shunhuang-verified'&&list.length>1)f=(s==='winter')?list[1]:list[0];
   const src='photos/bj/'+f, credit=(typeof PHOTO_CREDIT!=='undefined'&&PHOTO_CREDIT[f])||'Pexels';
   const isOwn=(r.id==='shunhuang-verified');
+  // 顺黄路孩子实拍是竖幅：详情页做成并排竖版画廊，完整保留林荫道纵深，不裁成横条
+  if(isOwn&&!small&&list.length>1){
+    const figs=list.map(fn=>{
+      const scene=(typeof PHOTO_CREDIT!=='undefined'&&PHOTO_CREDIT[fn])||'';
+      const sceneEn=(typeof OWN_SCENE_EN!=='undefined'&&OWN_SCENE_EN[fn])||'scenery';
+      const caption=LANG==='zh'
+        ? '孩子实骑拍摄 · 顺黄路 · '+scene
+        : 'Photo taken on the ride · Shunhuang Road · '+sceneEn;
+      return `<figure><img src="photos/bj/${fn}" alt="${esc(nameOf(r))} · ${esc(scene)}" loading="lazy">
+        <figcaption>${esc(caption)}</figcaption></figure>`;
+    }).join('');
+    return `<div class="photogallery">${figs}</div>`;
+  }
   if(small)return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">`;
   const cap = isOwn
     ? T('孩子实骑拍摄（顺黄路 · ','Photo taken on the ride (Shunhuang Road · ')+esc(credit)+(LANG==='en'?')':T('）',')'))
