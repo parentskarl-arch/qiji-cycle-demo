@@ -235,7 +235,7 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
   <div class="detail hidden" id="detail"></div>
 
   <footer>
-    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。景观插画由路线数据程序化生成，为示意画面而非实拍照片；仅 1 条经真人实骑验证，出发前请在地图确认通行。</p>
+    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。顺黄路照片为孩子实骑时拍摄；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。</p>
     <details>
       <summary id="techTitle">技术说明（答辩可用）</summary>
       <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02，与路线坐标同系），红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。</p>
@@ -432,9 +432,13 @@ function photoFor(r,s,small){
   let f=list[0];
   if(r.id==='shunhuang-verified'&&list.length>1)f=(s==='winter')?list[1]:list[0];
   const src='photos/bj/'+f, credit=(typeof PHOTO_CREDIT!=='undefined'&&PHOTO_CREDIT[f])||'Pexels';
+  const isOwn=(r.id==='shunhuang-verified');
   if(small)return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">`;
+  const cap = isOwn
+    ? T('孩子实骑拍摄（顺黄路 · ','Photo taken on the ride (Shunhuang Road · ')+esc(credit)+(LANG==='en'?')':T('）',')'))
+    : T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')+esc(credit)+T('）· 同类景观参考，非本人实骑拍摄',') · scenery reference, not the rider’s own photo');
   return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;display:block;max-height:340px;object-fit:cover" loading="lazy">
-    <div class="artcap">${T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')}${esc(credit)}${T('）· 同类景观参考，非本人实骑拍摄',') · scenery reference, not the rider’s own photo')} · ${sname(s)}</div>`;
+    <div class="artcap">${cap} · ${sname(s)}</div>`;
 }
 function artSvg(r,s,small){
   const c=ART[s]||ART.summer, sc=r.scenery||[], seed=hashStr(r.id);
@@ -943,8 +947,8 @@ function renderShell(){
     [1,T('条实骑验证','rider-verified')],[4,T('季动态推荐','seasonal rankings')]
   ].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   document.getElementById('dataNote').innerHTML='<b>'+T('数据说明','Data note')+'</b>：'+
-    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。景观插画由路线数据程序化生成，为示意画面而非实拍照片；仅 1 条经真人实骑验证，出发前请在地图确认通行。',
-      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, in GCJ-02 coordinates. Scenery illustrations are procedurally generated from route data, not real photos. Only one route is rider-verified; check a map before riding.');
+    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。顺黄路照片为孩子实骑时拍摄；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。',
+      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, in GCJ-02 coordinates. The Shunhuang Road photos were taken by the child on an actual ride; other scenery illustrations are procedurally generated, not real photos. Only one route is rider-verified; check a map before riding.');
   document.getElementById('techTitle').textContent=T('技术说明（答辩可用）','Technical notes (for the interview)');
   document.getElementById('techBody').textContent=T(
     '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02，与路线坐标同系），红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。',
