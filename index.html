@@ -797,8 +797,10 @@ function navPointAt(pts,cum,d){
 }
 function bearingDeg(a,b){const dx=(b.longitude-a.longitude)*Math.cos(a.latitude*Math.PI/180),dy=b.latitude-a.latitude;
   return (Math.atan2(dx,dy)*180/Math.PI+360)%360;}
-function dirName(deg){const zh=['北','东北','东','东南','南','西南','西','西北'],en=['north','northeast','east','southeast','south','southwest','west','northwest'];
-  const a=(LANG==='zh'?zh:en)[Math.round(deg/45)%8];return a;}
+function dirName(deg,lang){const zh=['北','东北','东','东南','南','西南','西','西北'],en=['north','northeast','east','southeast','south','southwest','west','northwest'];
+  const L=lang||'zh-CN';const a=(L.toLowerCase().startsWith('zh')?zh:en)[Math.round(deg/45)%8];return a;}
+/* text chosen by VOICE language (not UI language) so the spoken text matches the voice */
+function VT(zh,en,lang){return (lang||'zh-CN').toLowerCase().startsWith('zh')?zh:en;}
 /* Leaflet real map with Gaode (GCJ-02) tiles; our route coords are GCJ-02 so they align directly */
 let navMap=null,navLayers={};
 function initNavMap(r){
@@ -872,11 +874,11 @@ function startNav(r){
         <span class="navspeed" id="navTip"></span></div>
     </div>`;
   const ok=initNavMap(r);if(!ok){document.getElementById('navMap').innerHTML='<div class="navmap-fallback"></div>';}
-  document.getElementById('navExit').onclick=()=>{stopNav();if(navMap){navMap.remove();navMap=null;}};
+  document.getElementById('navExit').onclick=()=>{stopNav();stopSpeaking();if(navMap){navMap.remove();navMap=null;}};
   document.getElementById('navVoice').onclick=toggleVoice;
   document.getElementById('navLang').onclick=()=>{nav.voiceLang=nav.voiceLang==='zh-CN'?'en-US':'zh-CN';
     document.getElementById('navLang').textContent=nav.voiceLang==='zh-CN'?'中文':'EN';
-    if(voiceOn)speak(T('语音已切换为','Voice switched to')+(nav.voiceLang==='zh-CN'?'中文':'English'),nav.voiceLang);};
+    if(voiceOn){stopSpeaking();speak(VT('语音已切换为','Voice switched to',nav.voiceLang)+(nav.voiceLang==='zh-CN'?'中文':'English'),nav.voiceLang,true);}};
   document.getElementById('navFollow').onclick=()=>{state.navFollow=!state.navFollow;
     document.getElementById('navFollow').textContent=state.navFollow?(T('◎ 跟随','◎ Follow')):(T('◎ 自由','◎ Free'));};
   nav.voiceLang=(LANG==='zh')?'zh-CN':'en-US';
@@ -887,7 +889,7 @@ function startNav(r){
   document.getElementById('navRestart').onclick=()=>{nav.dist=0;nav.paused=false;nav.lastSpoken=-1;tickNav();};
   tickNav();
   nav.timer=setInterval(tickNav,120);
-  if(voiceOn)speak(T('开始模拟导航','Starting simulated navigation'),nav.voiceLang);
+  if(voiceOn){stopSpeaking();speak(VT('开始模拟导航','Starting simulated navigation',nav.voiceLang),nav.voiceLang,true);}
 }
 function tickNav(){
   if(!nav.route||nav.paused)return;
@@ -908,14 +910,15 @@ function tickNav(){
   document.getElementById('navDir').textContent=msg;
   const sc=(nav.route.scenery||[]).map(scOf).join('·')||T('开阔路景','open scenery');
   document.getElementById('navTip').textContent=T('沿线','Along the way')+'：'+sc;
-  /* voice: speak at ~every 150m and at arrival, once per step */
-  const step=Math.floor(nav.dist/150);
+  /* voice: speak at ~every 220m and at arrival, once per step; text follows VOICE language */
+  const VL=nav.voiceLang||'zh-CN';
+  const step=Math.floor(nav.dist/220);
   if(voiceOn&&step!==nav.lastSpoken){nav.lastSpoken=step;
     let utter;
-    if(pct>=.995)utter=T('已到达终点，本次导航演示结束。','You have arrived. Navigation demo complete.');
-    else if(nav.dist<120)utter=T('出发，沿路线前行。','Set off and follow the route.');
-    else utter=T('继续骑行，朝','Keep riding toward ')+dirName(deg)+T('方向，剩余约',' , about ')+Math.round((nav.total-nav.dist)/1000*10)/10+T('公里。',' km left.');
-    speak(utter,nav.voiceLang);
+    if(pct>=.995)utter=VT('已到达终点，本次导航演示结束。','You have arrived. Navigation demo complete.',VL);
+    else if(nav.dist<120)utter=VT('出发，沿路线前行。','Set off and follow the route.',VL);
+    else utter=VT('继续骑行，朝','Keep riding toward ',VL)+dirName(deg,VL)+VT('方向，剩余约',', about ',VL)+Math.round((nav.total-nav.dist)/1000*10)/10+VT('公里。',' km left.',VL);
+    speak(utter,VL);
   }
   if(pct>=.995){clearInterval(nav.timer);nav.timer=null;}
 }
@@ -924,29 +927,74 @@ function stopNav(){if(nav.timer)clearInterval(nav.timer);nav.timer=null;
 
 /* ============ bilingual voice (Web Speech API) ============ */
 let voiceOn=true;
-function speak(text,lang){
+/* Chrome/Edge: getVoices() is async on first load; warm it up so voices are ready */
+let _voicesReady=false;
+if('speechSynthesis' in window){
+  try{
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged=()=>{_voicesReady=true;};
+  }catch(e){}
+}
+function pickVoice(lang){
+  const want=(lang||'zh-CN').toLowerCase();
+  const base=want.slice(0,2);
+  let vs=[];try{vs=window.speechSynthesis.getVoices()||[];}catch(e){return null;}
+  // exact locale first (zh-CN / en-US), then same language, prefer local voice
+  let v=vs.find(x=>x.lang&&x.lang.toLowerCase().replace('_','-')===want.replace('_','-'));
+  if(!v)v=vs.find(x=>x.lang&&x.lang.toLowerCase().replace('_','-')===want.replace('_','-')&&x.localService);
+  if(!v)v=vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith(base));
+  if(!v&&base==='zh')v=vs.find(x=>/chi|mandarin|zh/i.test((x.name||'')+' '+(x.lang||'')));
+  if(!v&&base==='en')v=vs.find(x=>/^en/i.test(x.lang||''));
+  return v||null;
+}
+/* Speech queue: speak one utterance at a time, never cancel mid-sentence (kills the "staccato" bug).
+   instant=true cancels current speech — only for user-triggered one-off reads. */
+let _speakQueue=[],_speaking=false,_keepAlive=null;
+function _pumpSpeak(){
+  if(_speaking||!_speakQueue.length)return;
+  const item=_speakQueue.shift();
+  try{
+    const u=new SpeechSynthesisUtterance(item.text);
+    u.lang=item.lang||'zh-CN';u.rate=(item.lang||'').toLowerCase().startsWith('en')?0.98:1.0;
+    u.pitch=1;u.volume=1;
+    const v=pickVoice(u.lang);if(v)u.voice=v;
+    u.onend=()=>{_speaking=false;_pumpSpeak();};
+    u.onerror=()=>{_speaking=false;_pumpSpeak();};
+    _speaking=true;
+    window.speechSynthesis.speak(u);
+    // Chrome pauses long queues after ~15s; periodically nudge it awake
+    if(_keepAlive)clearInterval(_keepAlive);
+    _keepAlive=setInterval(()=>{
+      if(_speaking&&window.speechSynthesis.speaking&&!window.speechSynthesis.paused){
+        try{window.speechSynthesis.pause();window.speechSynthesis.resume();}catch(e){}
+      }
+    },9000);
+  }catch(e){_speaking=false;_pumpSpeak();}
+}
+function speak(text,lang,instant){
   if(!voiceOn||!text)return;
   try{
     if(!('speechSynthesis' in window))return;
-    window.speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text);
-    u.lang=lang||'zh-CN';u.rate=1;u.pitch=1;u.volume=1;
-    const vs=window.speechSynthesis.getVoices();
-    const v=vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith((lang||'zh-CN').slice(0,2).toLowerCase()));
-    if(v)u.voice=v;
-    window.speechSynthesis.speak(u);
+    if(instant){window.speechSynthesis.cancel();_speakQueue=[];_speaking=false;if(_keepAlive){clearInterval(_keepAlive);_keepAlive=null;}}
+    _speakQueue.push({text:text,lang:lang||'zh-CN'});
+    _pumpSpeak();
   }catch(e){}
+}
+function stopSpeaking(){
+  try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
+  _speakQueue=[];_speaking=false;
+  if(_keepAlive){clearInterval(_keepAlive);_keepAlive=null;}
 }
 function toggleVoice(){
   voiceOn=!voiceOn;
   const b=document.getElementById('navVoice');if(b)b.textContent=voiceOn?(T('🔊 语音开','🔊 Voice on')):(T('🔇 语音关','🔇 Voice off'));
-  if(!voiceOn&&'speechSynthesis' in window)window.speechSynthesis.cancel();
+  if(!voiceOn)stopSpeaking();
 }
 /* read route intro aloud from detail page */
 function speakIntro(r){
   const lang=LANG==='zh'?'zh-CN':'en-US';
   const txt=leadOf(r)+' '+(pointsOf(r).map(p=>p.label+'：'+p.text).join(' ')).slice(0,300);
-  speak(txt,lang);
+  speak(txt,lang,true);
 }
 
 /* ============ shell ============ */
