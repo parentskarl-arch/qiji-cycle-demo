@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>骑迹 · 会看季节的骑行伴侣 / Qiji · Seasonal Cycling Companion</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -44,6 +45,17 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .highlight b{color:var(--amber)}
 .seasonhint{font-size:11px;color:var(--muted);margin:-8px 0 12px}
 
+.aipanel{background:linear-gradient(135deg,#f0f7ff,#f7fbff);border:1px solid #cfe0f5;border-radius:12px;
+  padding:12px 16px;margin-bottom:16px}
+.aihead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.aihead b{font-size:13px;color:#2b5f8a}
+.aistatus{font-size:11px;color:#5b7d9a}
+.aiweights{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.aifeat{flex:1;min-width:92px;background:#fff;border:1px solid #dce9f5;border-radius:8px;padding:7px 9px}
+.aifeat .n{font-size:11px;color:#5b7d9a}
+.aifeat .bar{height:5px;background:#e8f0f8;border-radius:99px;margin-top:5px;overflow:hidden}
+.aifeat .bar i{display:block;height:100%;background:#3a86c8;border-radius:99px}
+.aifeat .v{font-size:11px;color:#2b5f8a;font-weight:600;margin-top:3px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;
   padding:6px 14px;font-size:13px;cursor:pointer;color:var(--muted);transition:.15s}
@@ -147,6 +159,11 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .navsub{font-size:12px;color:#9fc4b6;margin-top:5px}
 .navmid{flex:1;position:relative;overflow:hidden;min-height:0}
 .navmid svg{width:100%;height:100%;display:block}
+#navMap{position:absolute;inset:0;height:100%;min-height:320px;background:#163129}
+#navMap .leaflet-container{background:#eef4f1;font-family:inherit}
+.navcredit{position:absolute;bottom:6px;right:8px;z-index:500;background:rgba(255,255,255,.8);
+  color:#555;font-size:10px;padding:2px 6px;border-radius:4px}
+.navmap-fallback{position:absolute;inset:0}
 .navnote{position:absolute;top:12px;left:16px;font-size:11px;color:#9fc4b6;background:rgba(16,37,31,.7);padding:4px 8px;border-radius:5px}
 .navbot{padding:16px 24px 22px;border-top:1px solid rgba(255,255,255,.12)}
 .navstats{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;flex-wrap:wrap}
@@ -196,6 +213,7 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
     </div>
     <div class="highlight" id="highlight"></div>
     <div class="seasonhint" id="seasonNow"></div>
+    <div class="aipanel" id="aiPanel"></div>
 
     <div id="listView">
       <div class="chips" id="chips"></div>
@@ -220,18 +238,20 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
     <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。景观插画由路线数据程序化生成，为示意画面而非实拍照片；仅 1 条经真人实骑验证，出发前请在地图确认通行。</p>
     <details>
       <summary id="techTitle">技术说明（答辩可用）</summary>
-      <p id="techBody">季节推荐：每条路线有春/夏/秋/冬四季评分，基础分 = 季节评分 × 20；反馈加权 = 认证骑友 3 / 普通 1 / 新用户 0.5，无证据 ×0.3，180 天衰减；最终推荐分 = 基础分 × 70% + 反馈分 × 30%。AI 讲解员在完整版接入大模型，本演示页自动降级为规则生成（保证任何环境可演示），并展示实际喂给模型的提示词。地图由真实 GCJ-02 轨迹坐标投影绘制，导航为轨迹插值的模拟演示，非实时 GPS。反馈存于浏览器本地，演示用。</p>
+      <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02，与路线坐标同系），红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。</p>
     </details>
   </footer>
 </div>
 
 <div class="navoverlay navhide" id="navOverlay"></div>
 
+<script src="vendor/leaflet.js"></script>
 <script src="data.js"></script>
+<script src="photos/map.js"></script>
 <script>
 /* ============ i18n & name maps ============ */
-let L='zh';
-function T(zh,en){return L==='en'?en:zh;}
+let LANG='zh';
+function T(zh,en){return LANG==='en'?en:zh;}
 const SEASON={spring:['春','Spring'],summer:['夏','Summer'],autumn:['秋','Autumn'],winter:['冬','Winter']};
 function sname(k){return T(SEASON[k][0],SEASON[k][1]);}
 const TAG_EN={'河景漫游':'Riverside Ride','秘境探索':'Hidden Trail','刷山挑战':'Hill Climb','绿道治愈':'Greenway Escape','湖畔漫游':'Lakeside Ride','通勤稳骑':'Easy Commute'};
@@ -242,10 +262,10 @@ const DIFF_EN={'休闲':'Easy','适中':'Moderate','挑战':'Challenging','硬�
 const PLABEL_EN={'路况':'Surface','适合谁':'Best for','风景':'Scenery','小提醒':'Tip'};
 const CROWD_EN={quiet:'quiet',busy:'busy',normal:'moderate'};
 const NOTE_EN={winter:'Bare trees and cold wind make the river view much less attractive — not worth a long trip.'};
-function tagOf(r){return L==='en'?(TAG_EN[r.tag]||r.tag):r.tag;}
+function tagOf(r){return LANG==='en'?(TAG_EN[r.tag]||r.tag):r.tag;}
 function areaOf(r){return AREA_EN[r.area]||r.area;}
 function nameOf(r){
-  if(L==='zh')return r.name;
+  if(LANG==='zh')return r.name;
   const parts=String(r.name).split('·');
   if(parts.length>=2)return areaOf(r)+' · '+tagOf(r);
   return r.name;
@@ -253,19 +273,19 @@ function nameOf(r){
 function scOf(x){return T(SC_ZH[x]||x,SC_EN[x]||x);}
 function diffOf(r){return T(r.difficulty4,DIFF_EN[r.difficulty4]||r.difficulty4);}
 function descOf(r){
-  if(L==='zh')return r.desc;
+  if(LANG==='zh')return r.desc;
   const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ');
   return r.distanceKm+' km · '+(sc||'open road')+' · '+(r.verified?'rider-verified':'auto-generated');
 }
 function leadOf(r){
-  if(L==='zh')return (r.intro&&r.intro.lead)||r.desc;
+  if(LANG==='zh')return (r.intro&&r.intro.lead)||r.desc;
   if(r.id==='shunhuang-verified')return 'A river route that was actually ridden. 12.8 km one way, almost completely flat, following the Wenyu River system eastwards. Summer is best for shade and river breeze; after the leaves fall in winter, the scenery loses much of its charm.';
   const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ')||'open road';
   return 'A '+r.distanceKm+' km route near '+areaOf(r)+', generated from real OpenStreetMap road data. Landscape along the way: '+sc+'. Not yet verified by an actual ride — please check the map before setting off.';
 }
 function pointsOf(r){
   const pts=(r.intro&&r.intro.points)||[];
-  if(L==='zh')return pts;
+  if(LANG==='zh')return pts;
   if(r.id==='shunhuang-verified')return [
     {label:'Surface',text:'Almost entirely flat, good for leisure riding and commuting; two sections at the western end were marked as under construction — check before you go.'},
     {label:'Best for',text:'Beginners and anyone who wants an easy ride with a view; an out-and-back is about 25.5 km.'},
@@ -283,21 +303,79 @@ function pointsOf(r){
 function noteOf(r,s){
   const n=(r.season&&r.season.notes&&r.season.notes[s])||'';
   if(!n)return '';
-  if(L==='zh')return n;
+  if(LANG==='zh')return n;
   return NOTE_EN[s]||'Conditions may vary in this season; check before riding.';
 }
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n);}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
-/* ============ scoring & feedback ============ */
+/* ============ AI recommendation engine (learns from feedback) ============ */
 const FB_KEY='qiji_web_feedback';
+const MODEL_KEY='qiji_ai_model_v2';
 const WEIGHT={verified_rider:3,normal_user:1,new_user:0.5};
+/* features: season, scenery, difficulty-fit, distance-fit, verified, offbeat, flatness */
+const FEATS=['season','scenery','levelFit','distFit','verified','offbeat','flat'];
+const W0={season:0.36,scenery:0.14,levelFit:0.12,distFit:0.10,verified:0.14,offbeat:0.08,flat:0.06};
 let state={season:'',tag:'全部',view:'list',detailId:null,myStars:0};
 function monthSeason(){const m=new Date().getMonth()+1;return (m>=12||m<=2)?'winter':(m<=5?'spring':(m<=8?'summer':'autumn'));}
 function loadFb(){try{return JSON.parse(localStorage.getItem(FB_KEY)||'{}');}catch(e){return {};}}
 function saveFb(o){try{localStorage.setItem(FB_KEY,JSON.stringify(o));}catch(e){}}
+function loadModel(){try{const m=JSON.parse(localStorage.getItem(MODEL_KEY)||'null');if(m&&m.w)return m;}catch(e){}return {w:Object.assign({},W0),samples:0,epoch:0};}
+function saveModel(m){try{localStorage.setItem(MODEL_KEY,JSON.stringify(m));}catch(e){}}
+/* user profile: preference signals learned implicitly from saved feedback */
+function userProfile(){
+  const all=loadFb(),p={level:2,dist:8,scenery:{},verified:0.5,offbeat:0.5,flat:0.5};let n=0;
+  Object.keys(all).forEach(id=>{const r=ROUTES.find(x=>x.id===id);if(!r)return;
+    (all[id]||[]).forEach(f=>{const w=(WEIGHT[f.identity]||1)*(f.hasEvidence?1:0.3);
+      const y=(f.stars-3)/2; /* -1..1 */
+      p.level+=w*y*(r.level-2)*0.05;p.dist+=w*y*(r.distanceKm-8)*0.05;
+      (r.scenery||[]).forEach(sc=>{p.scenery[sc]=(p.scenery[sc]||0)+w*y*0.05;});
+      p.verified+=w*y*(r.verified?1:-1)*0.02;p.offbeat+=w*y*(r.offbeatScore-1)*0.02;
+      p.flat+=w*y*(r.cumulativeGain<30?1:-1)*0.02;n+=w;});});
+  return {p,n};
+}
+/* feature vector 0..1, using user profile to personalize */
+function featureVector(r,s,prof){
+  const p=prof.p;
+  const season=((r.season&&r.season[s])||3)/5;
+  const scn=r.scenery||[];
+  const scMatch=scn.length?Math.min(1,scn.reduce((a,x)=>a+(p.scenery[x]||0),0)/scn.length+0.5):0.5;
+  const levelFit=1-Math.min(1,Math.abs(r.level-p.level)/5);
+  const distFit=1-Math.min(1,Math.abs(r.distanceKm-p.dist)/20);
+  const verified=r.verified?1:0.5;
+  const offbeat=Math.min(1,(r.offbeatScore||0)/3);
+  const flat=r.cumulativeGain<30?1:(r.cumulativeGain<150?0.6:0.3);
+  const flatFit=1-Math.min(1,Math.abs(flat-p.flat));
+  return {season,scenery:scMatch,levelFit,distFit,verified,offbeat,flat:flatFit};
+}
+function modelScore(r,s,model,prof){
+  const f=featureVector(r,s,prof);let z=0;
+  FEATS.forEach(k=>z+=(model.w[k]||0)*f[k]);
+  return Math.round(Math.max(20,Math.min(100,z*100))*100)/100;
+}
+/* train weights by gradient descent on all feedback */
+function trainModel(){
+  const all=loadFb(),model=loadModel(),prof=userProfile();
+  const samples=[];
+  Object.keys(all).forEach(id=>{const r=ROUTES.find(x=>x.id===id);if(!r)return;
+    (all[id]||[]).forEach(f=>{const age=(Date.now()-f.at)/86400000,decay=Math.max(0,1-age/180);
+      const w=(WEIGHT[f.identity]||1)*(f.hasEvidence?1:0.3)*decay;
+      if(w<=0)return;samples.push({r,s:'summer',y:f.stars/20,w,w0:w});});});
+  if(!samples.length)return model;
+  const lr=0.06;
+  for(let ep=0;ep<40;ep++){
+    FEATS.forEach(k=>{let g=0,den=0;
+      samples.forEach(s=>{const f=featureVector(s.r,s.s,prof);
+        const pred=FEATS.reduce((a,j)=>a+(model.w[j]||0)*f[j],0);
+        g+=s.w*f[k]*(s.y-pred);den+=s.w;});
+      if(den>0)model.w[k]=Math.max(0.01,Math.min(1.2,model.w[k]+lr*g/den));});
+  }
+  model.samples=samples.length;model.epoch=(model.epoch||0)+1;model.updated=Date.now();
+  saveModel(model);return model;
+}
 function baseScore(r,s){return ((r.season&&r.season[s])||3)*20;}
-function feedbackAdjust(id,base){
+/* final score = learned model + evidence-weighted feedback blend */
+function feedbackAdjust(id,base,s){
   const list=loadFb()[id]||[];
   if(!list.length)return {score:base,count:0,delta:0,disputed:false};
   let num=0,den=0,mn=5,mx=1;const t=Date.now();
@@ -305,13 +383,28 @@ function feedbackAdjust(id,base){
     const w=(WEIGHT[f.identity]||1)*(f.hasEvidence?1:0.3)*d;
     num+=f.stars*20*w;den+=w;mn=Math.min(mn,f.stars);mx=Math.max(mx,f.stars);});
   if(!den)return {score:base,count:list.length,delta:0,disputed:false};
-  const avg=num/den,score=Math.round((base*0.7+avg*0.3)*100)/100;
+  const avg=num/den,score=Math.round((base*0.55+avg*0.45)*100)/100;
   return {score,count:list.length,delta:Math.round(score-base),disputed:list.length>=2&&(mx-mn)>=3};
 }
-function rankRoutes(routes,s){return routes.map(r=>{const base=baseScore(r,s),fb=feedbackAdjust(r.id,base);
-  return Object.assign({},r,{baseScore:base,recommendScore:fb.score,feedbackCount:fb.count,delta:fb.delta,disputed:fb.disputed});
-}).sort((a,b)=>b.recommendScore-a.recommendScore);}
-function recommendOf(r,s){return feedbackAdjust(r.id,baseScore(r,s)).score;}
+let AI={model:null,prof:null};
+function rankRoutes(routes,s){
+  AI.prof=userProfile();
+  const hasFb=Object.keys(loadFb()).some(id=>(loadFb()[id]||[]).length);
+  AI.model=hasFb?trainModel():loadModel();
+  return routes.map(r=>{
+    const base=baseScore(r,s),fb=feedbackAdjust(r.id,base,s);
+    const ai=modelScore(r,s,AI.model,AI.prof);
+    /* no feedback: pure learned-prior model; with feedback: blend model + evidence */
+    const score=fb.count?Math.round((ai*0.65+fb.score*0.35)*100)/100:ai;
+    return Object.assign({},r,{baseScore:base,recommendScore:score,feedbackCount:fb.count,
+      delta:Math.round(score-base),disputed:fb.disputed,aiScore:ai});
+  }).sort((a,b)=>b.recommendScore-a.recommendScore);
+}
+function recommendOf(r,s){
+  const model=AI.model||loadModel(),prof=AI.prof||userProfile();
+  const ai=modelScore(r,s,model,prof),fb=feedbackAdjust(r.id,baseScore(r,s),s);
+  return fb.count?Math.round((ai*0.65+fb.score*0.35)*100)/100:ai;
+}
 
 /* ============ procedural scenery illustration ============ */
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
@@ -331,6 +424,17 @@ function riderSvg(x,y,col){
   <path d="M-3 -20 L-5 -10 L5 -13" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>
   <path d="M-5 -17 L-14 -10 M5 -13 L12 -8" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round"/>
   </g>`;
+}
+/* real Beijing photos from Pexels (CC-like free license); shown as scenery reference, not rider's own shot */
+function photoFor(r,s,small){
+  const list=(typeof PHOTOS!=='undefined'&&PHOTOS[r.id])||[];
+  if(!list.length)return small?'':artSvg(r,s,true);
+  let f=list[0];
+  if(r.id==='shunhuang-verified'&&list.length>1)f=(s==='winter')?list[1]:list[0];
+  const src='photos/bj/'+f, credit=(typeof PHOTO_CREDIT!=='undefined'&&PHOTO_CREDIT[f])||'Pexels';
+  if(small)return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">`;
+  return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;display:block;max-height:340px;object-fit:cover" loading="lazy">
+    <div class="artcap">${T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')}${esc(credit)}${T('）· 同类景观参考，非本人实骑拍摄',') · scenery reference, not the rider’s own photo')} · ${sname(s)}</div>`;
 }
 function artSvg(r,s,small){
   const c=ART[s]||ART.summer, sc=r.scenery||[], seed=hashStr(r.id);
@@ -432,7 +536,7 @@ function renderMap(){
     <text x="${pad+6}" y="${pad+16}" font-size="12" fill="#7b9389">${T('北京近郊 · 按真实坐标投影，拖拽/滚轮可浏览','Beijing outskirts · real coordinates · drag / scroll to explore')}</text>
   </g>`;
   document.getElementById('mapNote').textContent=T('示意地图：由真实 GCJ-02 轨迹坐标投影绘制，不含底图瓦片，不能用作实际导航。','Schematic map: projected from real GCJ-02 track coordinates, no map tiles — not for real navigation.');
-  document.getElementById('mapLegend').innerHTML=TAG_EN&&L==='en'
+  document.getElementById('mapLegend').innerHTML=TAG_EN&&LANG==='en'
     ? [['Riverside','#e05c3b'],['Lakeside','#1d9e75'],['Hill climb','#ba7517'],['Greenway','#2b7fa8'],['Other','#8b6fc4']].map(x=>`<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('')
     : [['河景红','#e05c3b'],['精选绿','#1d9e75'],['挑战橙','#ba7517'],['绿道蓝','#2b7fa8'],['其他紫','#8b6fc4']].map(x=>`<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('');
   svg.querySelectorAll('[data-id]').forEach(el=>{
@@ -477,7 +581,7 @@ function renderHighlight(){
   const s=state.season,ranked=rankRoutes(ROUTES,s);
   const idx=ranked.findIndex(r=>r.id==='shunhuang-verified'),total=ranked.length;
   let msg;
-  if(L==='zh'){
+  if(LANG==='zh'){
     if(s==='summer')msg=`现在是<b>夏季</b>：顺黄旧路（河景路）排第 <b>${idx+1}/${total}</b> 名 —— 树荫河风，当季顶流。`;
     else if(s==='winter')msg=`现在是<b>冬季</b>：顺黄旧路排第 <b>${idx+1}/${total}</b> 名 —— 落叶后河景打折，自动沉底。`;
     else msg=`现在是<b>${sname(s)}季</b>：顺黄旧路排第 <b>${idx+1}/${total}</b> 名。点「夏」和「冬」看季节反差。`;
@@ -487,9 +591,27 @@ function renderHighlight(){
     else msg=`In <b>${sname(s)}</b>, Shunhuang Old Road ranks <b>#${idx+1} of ${total}</b>. Try Summer vs Winter to see the difference.`;
   }
   document.getElementById('highlight').innerHTML=msg;
-  document.getElementById('seasonNow').textContent=L==='zh'
+  document.getElementById('seasonNow').textContent=LANG==='zh'
     ?`（按 ${new Date().getMonth()+1} 月自动识别为${sname(s)}季，可手动切换）`
     :`(Auto-detected ${sname(s)} from the current month — switch manually)`;
+  renderAiPanel();
+}
+const FEAT_CN={season:'季节',scenery:'景观偏好',levelFit:'难度适配',distFit:'距离适配',verified:'实骑验证',offbeat:'冷门度',flat:'平路偏好'};
+const FEAT_EN={season:'Season',scenery:'Scenery fit',levelFit:'Level fit',distFit:'Distance fit',verified:'Verified',offbeat:'Obscurity',flat:'Flatness'};
+function renderAiPanel(){
+  const el=document.getElementById('aiPanel');if(!el)return;
+  const m=AI.model||loadModel(),prof=AI.prof||userProfile();
+  const trained=m.samples||0;
+  const status=LANG==='zh'
+    ? `AI 推荐模型 · 7 维特征加权 · 已学习 ${trained} 条反馈 · 训练 ${m.epoch||0} 轮`
+    : `AI recommender · 7 weighted features · trained on ${trained} feedback items · ${m.epoch||0} epochs`;
+  const bars=FEATS.map(k=>{
+    const v=m.w[k]||0,label=(LANG==='zh'?FEAT_CN[k]:FEAT_EN[k]);
+    return `<div class="aifeat"><div class="n">${label}</div><div class="bar"><i style="width:${Math.min(100,v/1.2*100)}%"></i></div><div class="v">${v.toFixed(2)}</div></div>`;
+  }).join('');
+  const tip=LANG==='zh'?'提交一次反馈，模型会用梯度下降重新学习这些权重，排名随之改变。':'Submit feedback and the model retrains these weights via gradient descent — rankings change.';
+  el.innerHTML=`<div class="aihead"><b>🧠 ${LANG==='zh'?'会学习的推荐模型':'Learning recommender'}</b><span class="aistatus">${status}</span></div>
+    <div class="aiweights">${bars}</div><div class="aistatus" style="margin-top:8px">${tip}</div>`;
 }
 function renderList(){
   const all=T('全部','All');let routes=rankRoutes(ROUTES,state.season);
@@ -499,7 +621,7 @@ function renderList(){
     const sc=(r.scenery||[]).map(scOf);
     return `<div class="card ${i===0?'top':''}" data-id="${r.id}">
       <div class="rank">${i+1}</div>
-      <div class="card-art">${artSvg(r,state.season,true)}</div>
+      <div class="card-art">${photoFor(r,state.season,true)}</div>
       <div class="card-main">
         <div class="card-name">${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实骑验证','Rider-verified')+'</span>':''}</div>
         <div class="card-desc">${esc(descOf(r))}</div>
@@ -523,9 +645,9 @@ function renderList(){
 /* ============ AI guide ============ */
 function ruleGuide(r,s){
   const sc=r.season||{},score=sc[s]||3,note=noteOf(r,s),best=sname(sc.best||'summer');
-  const terrain=r.cumulativeGain<30?(L==='zh'?'几乎全是平路':'almost completely flat'):(r.cumulativeGain<150?(L==='zh'?'略有起伏':'gently rolling'):(L==='zh'?'有明显爬升':'a real climb'));
+  const terrain=r.cumulativeGain<30?(LANG==='zh'?'几乎全是平路':'almost completely flat'):(r.cumulativeGain<150?(LANG==='zh'?'略有起伏':'gently rolling'):(LANG==='zh'?'有明显爬升':'a real climb'));
   const scn=(r.scenery||[]).map(scOf).join('·')||T('开阔路景','open road');
-  if(L==='zh'){
+  if(LANG==='zh'){
     const v=score>=5?'现在正是骑它的好时候。':score>=4?'现在去挺合适。':score===3?'现在骑还行，不算最佳。':'现在不是最佳季节，建议等等。';
     return `${nameOf(r)}，${r.distanceKm} 公里，${terrain}，沿线是${scn}。${v}最佳季节是${best}，本季评分 ${score}/5。${note?note+'。':''}${r.verified?'这条线有骑友实骑验证，可以放心参考。':'这条线由真实路网自动生成，出发前请在地图确认通行。'}`;
   }
@@ -533,9 +655,9 @@ function ruleGuide(r,s){
   return `${nameOf(r)} is ${r.distanceKm} km, ${terrain}, with ${scn} along the way. ${v} Best season: ${best}; current score ${score}/5. ${note?note+' ':''}${r.verified?'A rider has verified this route.':'Auto-generated from real road data — confirm on a map before riding.'}`;
 }
 function buildPrompt(r,s){
-  const sc=r.season||{},terrain=r.cumulativeGain<30?(L==='zh'?'基本平路':'flat'):(L==='zh'?'有起伏':'rolling');
+  const sc=r.season||{},terrain=r.cumulativeGain<30?(LANG==='zh'?'基本平路':'flat'):(LANG==='zh'?'有起伏':'rolling');
   const scn=(r.scenery||[]).map(scOf).join('、')||T('普通路景','ordinary roadside scenery');
-  if(L==='zh')return [
+  if(LANG==='zh')return [
     '你是骑行路线推荐助手，请用不超过120字、亲切口语化的中文回答。',
     `路线：${r.name}，位于${r.area}。`,
     `距离 ${r.distanceKm} 公里，累计爬升 ${r.cumulativeGain} 米（${terrain}）。`,
@@ -566,8 +688,9 @@ function openDetail(id){
     <button class="back" id="backBtn">← ${T('返回列表','Back to list')}</button>
     <h2>${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实骑验证','Rider-verified')+'</span>':''}</h2>
     <div class="lead">${esc(leadOf(r))}</div>
-    <div class="artbox">${artSvg(r,s,false)}<div class="artcap">${T('景观示意 · 由路线数据程序化生成（非实拍照片）','Scenery illustration · generated from route data (not a real photo)')} · ${sname(s)}</div></div>
+    <div class="artbox">${photoFor(r,s,false)}</div>
     <button class="navcta" id="navBtn">▶ ${T('模拟导航演示','Start simulated navigation')}</button>
+    <button class="navcta" id="speakBtn" style="background:var(--blue);margin-left:8px">🔊 ${T('朗读介绍（中/英）','Read aloud (CN/EN)')}</button>
     <div class="metrics">
       <div class="metric"><div class="v">${r.distanceKm}</div><div class="k">${T('距离 km','Distance km')}</div></div>
       <div class="metric"><div class="v">${Math.round(r.cumulativeGain)}</div><div class="k">${T('爬升 m','Gain m')}</div></div>
@@ -616,6 +739,7 @@ function openDetail(id){
     document.querySelectorAll('.fb-star').forEach(e=>e.classList.toggle('on',+e.dataset.i<=state.myStars));});
   document.getElementById('fbSubmit').onclick=()=>submitFb(r,s);
   document.getElementById('navBtn').onclick=()=>startNav(r);
+  document.getElementById('speakBtn').onclick=()=>speakIntro(r);
   window.scrollTo(0,0);
 }
 function submitFb(r,s){
@@ -627,7 +751,7 @@ function submitFb(r,s){
   all[r.id]=list.slice(-50);saveFb(all);
   const base=baseScore(r,s),adj=feedbackAdjust(r.id,base),res=document.getElementById('fbResult');
   res.style.display='block';
-  res.innerHTML=L==='zh'
+  res.innerHTML=LANG==='zh'
     ?`谢谢！推荐分已从 <b>${Math.round(base)}</b> 更新为 <b>${Math.round(adj.score)}</b>（${adj.delta>=0?'+':''}${adj.delta}）。返回列表可看到排名变化。`
     :`Thanks! Score updated from <b>${Math.round(base)}</b> to <b>${Math.round(adj.score)}</b> (${adj.delta>=0?'+':''}${adj.delta}). Go back to see the ranking change.`;
 }
@@ -652,7 +776,36 @@ function navPointAt(pts,cum,d){
 function bearingDeg(a,b){const dx=(b.longitude-a.longitude)*Math.cos(a.latitude*Math.PI/180),dy=b.latitude-a.latitude;
   return (Math.atan2(dx,dy)*180/Math.PI+360)%360;}
 function dirName(deg){const zh=['北','东北','东','东南','南','西南','西','西北'],en=['north','northeast','east','southeast','south','southwest','west','northwest'];
-  const a=(L==='zh'?zh:en)[Math.round(deg/45)%8];return a;}
+  const a=(LANG==='zh'?zh:en)[Math.round(deg/45)%8];return a;}
+/* Leaflet real map with Gaode (GCJ-02) tiles; our route coords are GCJ-02 so they align directly */
+let navMap=null,navLayers={};
+function initNavMap(r){
+  const el=document.getElementById('navMap');if(!el||typeof L==='undefined')return false;
+  el.innerHTML='';
+  try{
+    navMap=L.map(el,{zoomControl:false,attributionControl:false}).setView([r.polyline[0].latitude,r.polyline[0].longitude],14);
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
+      {subdomains:'1234',maxZoom:18,minZoom:10}).addTo(navMap);
+    const latlngs=r.polyline.map(p=>[p.latitude,p.longitude]);
+    navLayers.casing=L.polyline(latlngs,{color:'#fff',weight:9,opacity:.85}).addTo(navMap);
+    navLayers.line=L.polyline(latlngs,{color:'#1d9e75',weight:5,opacity:1}).addTo(navMap);
+    navLayers.start=L.circleMarker(latlngs[0],{radius:7,color:'#fff',weight:2,fillColor:'#1d9e75',fillOpacity:1}).addTo(navMap);
+    navLayers.end=L.circleMarker(latlngs[latlngs.length-1],{radius:6,color:'#fff',weight:2,fillColor:'#ba7517',fillOpacity:1}).addTo(navMap);
+    navLayers.dot=L.circleMarker(latlngs[0],{radius:9,color:'#e05c3b',weight:3,fillColor:'#e05c3b',fillOpacity:.85}).addTo(navMap);
+    navMap.invalidateSize();
+    navMap.fitBounds(navLayers.line.getBounds(),{padding:[60,60],maxZoom:14});
+    setTimeout(()=>{if(navMap){navMap.invalidateSize();navMap.fitBounds(navLayers.line.getBounds(),{padding:[60,60],maxZoom:14});}},300);
+    const credit=document.createElement('div');credit.className='navcredit';
+    credit.textContent=LANG==='en'?'Map © AutoNavi (Gaode), GCJ-02':'地图 © 高德（GCJ-02 坐标）';
+    el.appendChild(credit);
+    return true;
+  }catch(e){window.__navMapError=String(e);return false;}
+}
+function updateNavMap(cur,follow){
+  if(!navMap||!navLayers.dot)return;
+  navLayers.dot.setLatLng([cur.lat,cur.lon]);
+  if(follow&&state.navFollow!==false)navMap.panTo([cur.lat,cur.lon],{animate:false,duration:0});
+}
 function navSvg(r,cur){
   const pts=r.polyline,B=mapBounds(),W=900,H=420,pad=30;
   const lats=pts.map(p=>p.latitude),lons=pts.map(p=>p.longitude);
@@ -675,7 +828,8 @@ function navSvg(r,cur){
 }
 function startNav(r){
   const ov=document.getElementById('navOverlay');ov.classList.remove('navhide');
-  const cum=navCum(r.polyline);nav={timer:null,route:r,dist:0,total:cum[cum.length-1],speed:1,paused:false,cum:cum};
+  const cum=navCum(r.polyline);nav={timer:null,route:r,dist:0,total:cum[cum.length-1],speed:1,paused:false,cum:cum,lastSpoken:-1};
+  state.navFollow=true;
   ov.innerHTML=`<div class="navtop">
       <div class="navnext"><span class="navarrow">➤</span><span id="navDir">${T('准备出发','Ready to go')}</span></div>
       <div class="navsub" id="navSub">${esc(nameOf(r))} · ${T('模拟导航，非实时 GPS','Simulated navigation — not real-time GPS')}</div>
@@ -688,24 +842,37 @@ function startNav(r){
       <div class="navprog"><i id="navBar"></i></div>
       <div class="navctrl"><button id="navPause">⏸ ${T('暂停','Pause')}</button>
         <button id="navSpeed">⏩ 1× ${T('速（演示加速）','speed (demo)')}</button>
+        <button id="navVoice">🔊 ${T('语音开','Voice on')}</button>
+        <button id="navLang">${LANG==='zh'?'中文':'EN'}</button>
+        <button id="navFollow">◎ ${T('跟随','Follow')}</button>
         <button id="navRestart">↺ ${T('重来','Restart')}</button>
         <button class="exit" id="navExit">✕ ${T('退出导航','Exit navigation')}</button>
         <span class="navspeed" id="navTip"></span></div>
     </div>`;
-  document.getElementById('navExit').onclick=stopNav;
+  const ok=initNavMap(r);if(!ok){document.getElementById('navMap').innerHTML='<div class="navmap-fallback"></div>';}
+  document.getElementById('navExit').onclick=()=>{stopNav();if(navMap){navMap.remove();navMap=null;}};
+  document.getElementById('navVoice').onclick=toggleVoice;
+  document.getElementById('navLang').onclick=()=>{nav.voiceLang=nav.voiceLang==='zh-CN'?'en-US':'zh-CN';
+    document.getElementById('navLang').textContent=nav.voiceLang==='zh-CN'?'中文':'EN';
+    if(voiceOn)speak(T('语音已切换为','Voice switched to')+(nav.voiceLang==='zh-CN'?'中文':'English'),nav.voiceLang);};
+  document.getElementById('navFollow').onclick=()=>{state.navFollow=!state.navFollow;
+    document.getElementById('navFollow').textContent=state.navFollow?(T('◎ 跟随','◎ Follow')):(T('◎ 自由','◎ Free'));};
+  nav.voiceLang=(LANG==='zh')?'zh-CN':'en-US';
   document.getElementById('navPause').onclick=()=>{nav.paused=!nav.paused;
-    document.getElementById('navPause').textContent=nav.paused?(L==='zh'?'▶ 继续':'▶ Resume'):(L==='zh'?'⏸ 暂停':'⏸ Pause');};
+    document.getElementById('navPause').textContent=nav.paused?(LANG==='zh'?'▶ 继续':'▶ Resume'):(LANG==='zh'?'⏸ 暂停':'⏸ Pause');};
   document.getElementById('navSpeed').onclick=()=>{nav.speed=nav.speed===1?4:nav.speed===4?10:1;
-    document.getElementById('navSpeed').textContent='⏩ '+nav.speed+'× '+(L==='zh'?'速（演示加速）':'speed (demo)');};
-  document.getElementById('navRestart').onclick=()=>{nav.dist=0;nav.paused=false;tickNav();};
+    document.getElementById('navSpeed').textContent='⏩ '+nav.speed+'× '+(LANG==='zh'?'速（演示加速）':'speed (demo)');};
+  document.getElementById('navRestart').onclick=()=>{nav.dist=0;nav.paused=false;nav.lastSpoken=-1;tickNav();};
   tickNav();
   nav.timer=setInterval(tickNav,120);
+  if(voiceOn)speak(T('开始模拟导航','Starting simulated navigation'),nav.voiceLang);
 }
 function tickNav(){
   if(!nav.route||nav.paused)return;
   nav.dist=Math.min(nav.total,nav.dist+nav.total/260*nav.speed);
   const cur=navPointAt(nav.route.polyline,nav.cum,nav.dist);
-  document.getElementById('navMap').innerHTML=navSvg(nav.route,cur);
+  if(navMap)updateNavMap(cur,true);
+  else{const fb=document.querySelector('.navmap-fallback');if(fb)fb.innerHTML=navSvg(nav.route,cur);}
   const pct=nav.dist/nav.total;
   document.getElementById('navBar').style.width=(pct*100).toFixed(1)+'%';
   document.getElementById('navDone').textContent=(nav.dist/1000).toFixed(2);
@@ -719,14 +886,50 @@ function tickNav(){
   document.getElementById('navDir').textContent=msg;
   const sc=(nav.route.scenery||[]).map(scOf).join('·')||T('开阔路景','open scenery');
   document.getElementById('navTip').textContent=T('沿线','Along the way')+'：'+sc;
+  /* voice: speak at ~every 150m and at arrival, once per step */
+  const step=Math.floor(nav.dist/150);
+  if(voiceOn&&step!==nav.lastSpoken){nav.lastSpoken=step;
+    let utter;
+    if(pct>=.995)utter=T('已到达终点，本次导航演示结束。','You have arrived. Navigation demo complete.');
+    else if(nav.dist<120)utter=T('出发，沿路线前行。','Set off and follow the route.');
+    else utter=T('继续骑行，朝','Keep riding toward ')+dirName(deg)+T('方向，剩余约',' , about ')+Math.round((nav.total-nav.dist)/1000*10)/10+T('公里。',' km left.');
+    speak(utter,nav.voiceLang);
+  }
   if(pct>=.995){clearInterval(nav.timer);nav.timer=null;}
 }
 function stopNav(){if(nav.timer)clearInterval(nav.timer);nav.timer=null;
   document.getElementById('navOverlay').classList.add('navhide');}
 
+/* ============ bilingual voice (Web Speech API) ============ */
+let voiceOn=true;
+function speak(text,lang){
+  if(!voiceOn||!text)return;
+  try{
+    if(!('speechSynthesis' in window))return;
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=lang||'zh-CN';u.rate=1;u.pitch=1;u.volume=1;
+    const vs=window.speechSynthesis.getVoices();
+    const v=vs.find(x=>x.lang&&x.lang.toLowerCase().startsWith((lang||'zh-CN').slice(0,2).toLowerCase()));
+    if(v)u.voice=v;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function toggleVoice(){
+  voiceOn=!voiceOn;
+  const b=document.getElementById('navVoice');if(b)b.textContent=voiceOn?(T('🔊 语音开','🔊 Voice on')):(T('🔇 语音关','🔇 Voice off'));
+  if(!voiceOn&&'speechSynthesis' in window)window.speechSynthesis.cancel();
+}
+/* read route intro aloud from detail page */
+function speakIntro(r){
+  const lang=LANG==='zh'?'zh-CN':'en-US';
+  const txt=leadOf(r)+' '+(pointsOf(r).map(p=>p.label+'：'+p.text).join(' ')).slice(0,300);
+  speak(txt,lang);
+}
+
 /* ============ shell ============ */
 function renderShell(){
-  document.getElementById('brandTitle').innerHTML=L==='zh'?'骑迹 <em>·</em> 会看季节的骑行伴侣':'Qiji <em>·</em> Seasonal Cycling Companion';
+  document.getElementById('brandTitle').innerHTML=LANG==='zh'?'骑迹 <em>·</em> 会看季节的骑行伴侣':'Qiji <em>·</em> Seasonal Cycling Companion';
   document.getElementById('subtitle').textContent=T('AI 与生活 · 中学生科技创新作品','AI & Life · Student technology project');
   document.getElementById('tagline').textContent=T('同一条路，不同季节，推荐不一样。真实骑友的反馈，会让推荐变得更好。',
     'The same road, different seasons, different recommendations. Real rider feedback makes it better.');
@@ -734,7 +937,7 @@ function renderShell(){
   document.getElementById('tabList').textContent=T('☰ 列表','☰ List');
   document.getElementById('tabMap').textContent=T('◎ 地图','◎ Map');
   document.getElementById('mapTitle').textContent=T('北京近郊 · 21 条精选路线地图','Beijing outskirts · 21 curated routes');
-  document.getElementById('langBtn').textContent=L==='zh'?'EN / 英文':'中文 / Chinese';
+  document.getElementById('langBtn').textContent=LANG==='zh'?'EN / 英文':'中文 / Chinese';
   document.getElementById('statbar').innerHTML=[
     [21,T('条精选路线','curated routes')],[200,T('条候选数据','candidate routes')],
     [1,T('条实骑验证','rider-verified')],[4,T('季动态推荐','seasonal rankings')]
@@ -744,8 +947,8 @@ function renderShell(){
       'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, in GCJ-02 coordinates. Scenery illustrations are procedurally generated from route data, not real photos. Only one route is rider-verified; check a map before riding.');
   document.getElementById('techTitle').textContent=T('技术说明（答辩可用）','Technical notes (for the interview)');
   document.getElementById('techBody').textContent=T(
-    '季节推荐：每条路线有春/夏/秋/冬四季评分，基础分 = 季节评分 × 20；反馈加权 = 认证骑友 3 / 普通 1 / 新用户 0.5，无证据 ×0.3，180 天衰减；最终推荐分 = 基础分 × 70% + 反馈分 × 30%。AI 讲解员在完整版接入大模型，本演示页自动降级为规则生成（保证任何环境可演示），并展示实际喂给模型的提示词。地图由真实 GCJ-02 轨迹坐标投影绘制，导航为轨迹插值的模拟演示，非实时 GPS。反馈存于浏览器本地，演示用。',
-    'Seasonal ranking: each route has four scores; base = season score × 20. Feedback weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Final score = 70% base + 30% feedback. The AI guide falls back to rule-based text in this demo and shows the actual model prompt. The map is projected from real GCJ-02 coordinates; navigation is a track-interpolation simulation, not real-time GPS. Feedback is stored locally in the browser.');
+    '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02，与路线坐标同系），红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。',
+    'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, verified, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02, matching our coordinates); the marker moves along the real track. Voice uses the browser Web Speech API in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference, not taken by the rider). Feedback and model weights are stored locally in the browser.');
   document.querySelectorAll('.seasonbtn').forEach((b,i)=>b.textContent=sname(['spring','summer','autumn','winter'][i]));
 }
 function setSeason(s){state.season=s;
@@ -761,7 +964,7 @@ document.querySelectorAll('.seasonbtn').forEach(b=>b.onclick=()=>setSeason(b.dat
 document.getElementById('tabList').onclick=()=>setView('list');
 document.getElementById('tabMap').onclick=()=>setView('map');
 document.getElementById('langBtn').onclick=()=>{
-  L=L==='zh'?'en':'zh';document.documentElement.lang=L==='zh'?'zh-CN':'en';
+  LANG=LANG==='zh'?'en':'zh';document.documentElement.lang=LANG==='zh'?'zh-CN':'en';
   if(state.tag!==T('全部','All'))state.tag=T('全部','All');
   renderShell();renderChips();renderHighlight();renderList();if(state.view==='map')renderMap();
   if(!document.getElementById('detail').classList.contains('hidden'))openDetail(state.detailId);
@@ -772,7 +975,7 @@ renderShell();renderChips();setSeason(state.season);
 (function(){
   const h=location.hash.slice(1);if(!h)return;
   const p=new URLSearchParams(h);
-  if(p.get('lang')==='en'){L='en';document.documentElement.lang='en';renderShell();renderChips();renderHighlight();renderList();}
+  if(p.get('lang')==='en'){LANG='en';document.documentElement.lang='en';renderShell();renderChips();renderHighlight();renderList();}
   if(p.get('view')==='map')setView('map');
   const rid=p.get('route');
   if(rid&&ROUTES.some(r=>r.id===rid)){openDetail(rid);if(p.get('nav')==='1')startNav(ROUTES.find(r=>r.id===rid));}
