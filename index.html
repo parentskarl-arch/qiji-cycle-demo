@@ -995,7 +995,7 @@ function startNav(r){
 }
 function tickNav(){
   if(!nav.route||nav.paused)return;
-  nav.dist=Math.min(nav.total,nav.dist+nav.total/520*nav.speed);
+  nav.dist=Math.min(nav.total,nav.dist+nav.total/1050*nav.speed);
   const cur=navPointAt(nav.route.polyline,nav.cum,nav.dist);
   const ahead=navPointAt(nav.route.polyline,nav.cum,Math.min(nav.total,nav.dist+130));
   const deg=bearingDeg({latitude:cur.lat,longitude:cur.lon},{latitude:ahead.lat,longitude:ahead.lon});
