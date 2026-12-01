@@ -182,6 +182,29 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .navcredit{position:absolute;bottom:6px;right:8px;z-index:500;background:rgba(255,255,255,.8);
   color:#555;font-size:10px;padding:2px 6px;border-radius:4px}
 .navmap-fallback{position:absolute;inset:0}
+/* ============ cover / splash ============ */
+#cover{position:fixed;inset:0;z-index:9000;overflow:hidden;background:#0d241d;
+  display:flex;align-items:center;justify-content:center;transition:opacity .7s ease,transform .7s ease}
+#cover.hide{opacity:0;transform:scale(1.04);pointer-events:none}
+.cover-bg{position:absolute;inset:0;background:url('photos/bj/shunhuang_kid_01_poplar.jpg') center 38%/cover no-repeat;
+  filter:brightness(.62) saturate(.9);transform:scale(1.06)}
+.cover-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,30,23,.45) 0%,rgba(8,30,23,.25) 40%,rgba(8,30,23,.92) 100%)}
+.cover-inner{position:relative;z-index:2;text-align:center;color:#fff;padding:32px 22px;max-width:760px}
+.cover-kicker{font-size:12px;letter-spacing:4px;text-transform:uppercase;color:#9fe3c6;margin-bottom:22px;font-weight:600}
+.cover-logo{font-size:clamp(56px,12vw,104px);font-weight:800;letter-spacing:-4px;line-height:1;margin:0;
+  text-shadow:0 6px 30px rgba(0,0,0,.45)}
+.cover-logo em{font-style:normal;color:#5ee0aa}
+.cover-en{font-size:clamp(15px,3vw,22px);letter-spacing:3px;color:#cfeadd;margin-top:12px;font-weight:500}
+.cover-tag{font-size:clamp(14px,2.6vw,17px);line-height:1.9;color:#e7f3ed;margin:26px auto 0;max-width:620px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.cover-enter{margin-top:36px;border:none;border-radius:999px;padding:15px 46px;font-size:16px;font-weight:700;
+  color:#0d241d;background:#5ee0aa;cursor:pointer;box-shadow:0 8px 30px rgba(94,224,170,.35);transition:.2s}
+.cover-enter:hover{background:#8af0c5;transform:translateY(-2px)}
+.cover-stats{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.cover-stats div{font-size:12px;color:#bcd9cd}
+.cover-stats b{display:block;font-size:22px;color:#fff;line-height:1.2}
+.cover-credit{position:absolute;bottom:14px;right:18px;z-index:2;font-size:10px;color:rgba(255,255,255,.55)}
+.cover-lang{position:absolute;top:18px;right:18px;z-index:3;border:1px solid rgba(255,255,255,.4);
+  background:rgba(8,30,23,.45);color:#fff;border-radius:8px;padding:7px 13px;font-size:12px;cursor:pointer}
 .navnote{position:absolute;top:12px;left:16px;font-size:11px;color:#9fc4b6;background:rgba(16,37,31,.7);padding:4px 8px;border-radius:5px}
 .navbot{padding:16px 24px 22px;border-top:1px solid rgba(255,255,255,.12)}
 .navstats{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;flex-wrap:wrap}
@@ -206,6 +229,24 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
 </style>
 </head>
 <body>
+<div id="cover">
+  <div class="cover-bg"></div><div class="cover-veil"></div>
+  <button class="cover-lang" id="coverLang">EN / 英文</button>
+  <div class="cover-inner">
+    <div class="cover-kicker" id="coverKicker">AI 与生活 · 中学生科技创新作品</div>
+    <h1 class="cover-logo">骑迹 <em>·</em></h1>
+    <div class="cover-en" id="coverEn">QIJI · SEASONAL CYCLING COMPANION</div>
+    <p class="cover-tag" id="coverTag">同一条路，不同季节，推荐不一样。<br>真实骑友的反馈，会让推荐变得更好。</p>
+    <button class="cover-enter" id="coverEnter">开始探索 →</button>
+    <div class="cover-stats" id="coverStats">
+      <div><b>200+</b><span id="cs1">候选路线</span></div>
+      <div><b>21</b><span id="cs2">精选路线</span></div>
+      <div><b>4</b><span id="cs3">季节动态推荐</span></div>
+      <div><b>7D</b><span id="cs4">会学习的推荐模型</span></div>
+    </div>
+  </div>
+  <div class="cover-credit">Photo by Yolanda</div>
+</div>
 <div class="wrap">
   <header>
     <div class="hdr-right"><button class="langbtn" id="langBtn">EN / 英文</button></div>
@@ -273,7 +314,7 @@ function T(zh,en){return LANG==='en'?en:zh;}
 const SEASON={spring:['春','Spring'],summer:['夏','Summer'],autumn:['秋','Autumn'],winter:['冬','Winter']};
 function sname(k){return T(SEASON[k][0],SEASON[k][1]);}
 const TAG_EN={'河景漫游':'Riverside Ride','秘境探索':'Hidden Trail','刷山挑战':'Hill Climb','绿道治愈':'Greenway Escape','湖畔漫游':'Lakeside Ride','通勤稳骑':'Easy Commute'};
-const AREA_EN={'顺义·马泉营':'Maquanying, Shunyi','延庆南麓':'Southern Yanqing Foothills','十三陵水库':'Ming Tombs Reservoir','昌平新城':'Changping New Town','十三陵东侧':'East of Ming Tombs','小汤山':'Xiaotangshan','阳坊-温泉':'Yangfang–Wenquan','沙河-百善':'Shahe–Baishan','昌平东关':'Changping Dongguan'};
+const AREA_EN={'顺义·马泉营':'Maquanying, Shunyi','延庆南麓':'Southern Yanqing Foothills','十三陵水库':'Ming Tombs Reservoir','昌平新城':'Changping New Town','十三陵东侧':'East of Ming Tombs','小汤山':'Xiaotangshan','阳坊-温泉':'Yangfang–Wenquan','沙河-百善':'Shahe–Baishan','昌平东关':'Changping Dongguan','军都山南麓':'Southern Jundu Mountains','南口-居庸关':'Nankou–Juyongguan','崔村-兴寿':'Cuicun–Xingshou'};
 const SC_EN={lake:'lake',river:'river',forest:'woodland',mountain:'mountain',field:'fields',heritage:'heritage',park:'park'};
 const SC_ZH={lake:'湖',river:'河',forest:'林',mountain:'山',field:'田',heritage:'古迹',park:'园'};
 const DIFF_EN={'休闲':'Easy','适中':'Moderate','挑战':'Challenging','硬核':'Hard'};
@@ -855,23 +896,38 @@ function initNavMap(r){
     navLayers.dot=L.marker(latlngs[0],{icon:riderIcon,pane:'riderPane',interactive:false,zIndexOffset:1000}).addTo(navMap);
     navMap.invalidateSize();
     navMap.fitBounds(navLayers.line.getBounds(),{padding:[60,60],maxZoom:14});
-    setTimeout(()=>{if(navMap){navMap.invalidateSize();navMap.fitBounds(navLayers.line.getBounds(),{padding:[60,60],maxZoom:14});}},300);
+    /* Only refresh container size later — NEVER fitBounds again after the ride starts:
+       that yanks the camera back to the full route and looks like the rider "jumping". */
+    setTimeout(()=>{if(navMap)navMap.invalidateSize();},300);
     const credit=document.createElement('div');credit.className='navcredit';
     credit.textContent=LANG==='en'?'Map © AutoNavi (Gaode), GCJ-02':'地图 © 高德（GCJ-02 坐标）';
     el.appendChild(credit);
     return true;
   }catch(e){window.__navMapError=String(e);return false;}
 }
+let _navSmoothDeg=null;
 function updateNavMap(cur,follow,deg){
   if(!navMap||!navLayers.dot)return;
   const gc=wgs84ToGcj02(cur.lat,cur.lon);
   navLayers.dot.setLatLng(gc);
-  // rotate the direction arrow to match travel bearing
+  // smooth the bearing: cap per-frame turn so the arrow does not spin at hairpins
   if(typeof deg==='number'){
+    if(_navSmoothDeg===null)_navSmoothDeg=deg;
+    let diff=((deg-_navSmoothDeg+540)%360)-180;
+    _navSmoothDeg=((_navSmoothDeg+Math.max(-12,Math.min(12,diff)))+360)%360;
     const arrow=navLayers.dot.getElement()&&navLayers.dot.getElement().querySelector('.arrow');
-    if(arrow)arrow.style.transform='rotate('+deg+'deg)';
+    if(arrow)arrow.style.transform='rotate('+_navSmoothDeg.toFixed(1)+'deg)';
   }
-  if(follow&&state.navFollow!==false)navMap.panTo(gc,{animate:false,duration:0});
+  // Following: only re-centre when the rider drifts off the middle of the view.
+  // Panning every 120ms with animate:false makes the whole map jitter — that read as
+  // the dot "running around". A smooth pan on a threshold looks stable.
+  if(follow&&state.navFollow!==false){
+    try{
+      const c=navMap.getCenter(),dLat=Math.abs(gc[0]-c.lat),dLon=Math.abs(gc[1]-c.lng);
+      const v=navMap.getBounds(),spanLat=(v.getNorth()-v.getSouth()),spanLon=(v.getEast()-v.getWest());
+      if(dLat>spanLat*0.22||dLon>spanLon*0.22)navMap.panTo(gc,{animate:true,duration:0.5});
+    }catch(e){navMap.panTo(gc,{animate:true,duration:0.5});}
+  }
 }
 function navSvg(r,cur){
   const pts=r.polyline,B=mapBounds(),W=900,H=420,pad=30;
@@ -910,7 +966,7 @@ function startNav(r){
       <div class="navctrl"><button id="navPause">⏸ ${T('暂停','Pause')}</button>
         <button id="navSpeed">⏩ 1× ${T('速（演示加速）','speed (demo)')}</button>
         <button id="navVoice">🔊 ${T('语音开','Voice on')}</button>
-        <button id="navLang">${LANG==='zh'?'中文':'EN'}</button>
+        <button id="navLang">${isZhVoice()?'中文':'EN'}</button>
         <button id="navFollow">◎ ${T('跟随','Follow')}</button>
         <button id="navRestart">↺ ${T('重来','Restart')}</button>
         <button class="exit" id="navExit">✕ ${T('退出导航','Exit navigation')}</button>
@@ -919,25 +975,27 @@ function startNav(r){
   const ok=initNavMap(r);if(!ok){document.getElementById('navMap').innerHTML='<div class="navmap-fallback"></div>';}
   document.getElementById('navExit').onclick=()=>{stopNav();stopSpeaking();if(navMap){navMap.remove();navMap=null;}};
   document.getElementById('navVoice').onclick=toggleVoice;
-  document.getElementById('navLang').onclick=()=>{nav.voiceLang=nav.voiceLang==='zh-CN'?'en-US':'zh-CN';
-    document.getElementById('navLang').textContent=nav.voiceLang==='zh-CN'?'中文':'EN';
-    if(voiceOn){stopSpeaking();speak(VT('语音已切换为','Voice switched to',nav.voiceLang)+(nav.voiceLang==='zh-CN'?'中文':'English'),nav.voiceLang,true);}};
+  document.getElementById('navLang').onclick=()=>{curVoiceLang=curVoiceLang==='zh-CN'?'en-US':'zh-CN';nav.voiceLang=curVoiceLang;
+    document.getElementById('navLang').textContent=isZhVoice()?'中文':'EN';
+    if(voiceOn){stopSpeaking();speak(VT('语音已切换为','Voice switched to',curVoiceLang)+(isZhVoice()?'中文':'English'),curVoiceLang,true);}};
   document.getElementById('navFollow').onclick=()=>{state.navFollow=!state.navFollow;
     document.getElementById('navFollow').textContent=state.navFollow?(T('◎ 跟随','◎ Follow')):(T('◎ 自由','◎ Free'));};
-  nav.voiceLang=(LANG==='zh')?'zh-CN':'en-US';
+  nav.voiceLang=curVoiceLang;
   document.getElementById('navPause').onclick=()=>{nav.paused=!nav.paused;
     document.getElementById('navPause').textContent=nav.paused?(LANG==='zh'?'▶ 继续':'▶ Resume'):(LANG==='zh'?'⏸ 暂停':'⏸ Pause');};
   document.getElementById('navSpeed').onclick=()=>{nav.speed=nav.speed===1?4:nav.speed===4?10:1;
     document.getElementById('navSpeed').textContent='⏩ '+nav.speed+'× '+(LANG==='zh'?'速（演示加速）':'speed (demo)');};
-  document.getElementById('navRestart').onclick=()=>{stopSpeaking();nav.dist=0;nav.paused=false;nav.lastSpoken=-1;nav.arrived=false;
-    if(!nav.timer)nav.timer=setInterval(tickNav,120);tickNav();};
+  document.getElementById('navRestart').onclick=()=>{stopSpeaking();nav.dist=0;nav.paused=false;nav.lastSpoken=-1;nav.arrived=false;_navSmoothDeg=null;
+    if(navMap&&navLayers.dot){try{navMap.setView(wgs84ToGcj02(r.polyline[0].latitude,r.polyline[0].longitude),navMap.getZoom(),{animate:false});}catch(e){}}
+    if(!nav.timer)nav.timer=setInterval(tickNav,60);tickNav();};
+  _navSmoothDeg=null;
   tickNav();
-  nav.timer=setInterval(tickNav,120);
-  if(voiceOn){stopSpeaking();speak(VT('开始模拟导航','Starting simulated navigation',nav.voiceLang),nav.voiceLang,true);}
+  nav.timer=setInterval(tickNav,60);
+  if(voiceOn){stopSpeaking();speak(VT('开始模拟导航','Starting simulated navigation',curVoiceLang),curVoiceLang,true);}
 }
 function tickNav(){
   if(!nav.route||nav.paused)return;
-  nav.dist=Math.min(nav.total,nav.dist+nav.total/260*nav.speed);
+  nav.dist=Math.min(nav.total,nav.dist+nav.total/520*nav.speed);
   const cur=navPointAt(nav.route.polyline,nav.cum,nav.dist);
   const ahead=navPointAt(nav.route.polyline,nav.cum,Math.min(nav.total,nav.dist+130));
   const deg=bearingDeg({latitude:cur.lat,longitude:cur.lon},{latitude:ahead.lat,longitude:ahead.lon});
@@ -955,7 +1013,7 @@ function tickNav(){
   const sc=(nav.route.scenery||[]).map(scOf).join('·')||T('开阔路景','open scenery');
   document.getElementById('navTip').textContent=T('沿线','Along the way')+'：'+sc;
   /* voice: speak at ~every 220m and at arrival, once per step; text follows VOICE language */
-  const VL=nav.voiceLang||'zh-CN';
+  const VL=curVoiceLang||'zh-CN';
   const arrived=pct>=.995;
   const step=Math.floor(nav.dist/220);
   if(arrived){
@@ -1039,11 +1097,33 @@ function toggleVoice(){
   const b=document.getElementById('navVoice');if(b)b.textContent=voiceOn?(T('🔊 语音开','🔊 Voice on')):(T('🔇 语音关','🔇 Voice off'));
   if(!voiceOn)stopSpeaking();
 }
-/* read route intro aloud from detail page */
+/* ================= voice language (single source of truth) =================
+   UI language (LANG) and voice language are independent: an English voice must
+   never read Chinese text. All spoken text is built from curVoiceLang, never LANG. */
+let curVoiceLang=(LANG==='zh')?'zh-CN':'en-US';
+function isZhVoice(){return (curVoiceLang||'zh-CN').toLowerCase().startsWith('zh');}
+/* Build intro text in the VOICE language with fully explicit EN strings — no
+   reliance on UI-language helpers, so no Chinese leaks into an English utterance. */
+function speakIntroText(r){
+  if(isZhVoice()){
+    const pts=(r.intro&&r.intro.points)||[];
+    return ((r.intro&&r.intro.lead)||r.desc)+' '+pts.map(p=>p.label+'：'+p.text).join(' ');
+  }
+  const area=AREA_EN[r.area]||'the Beijing outskirts';
+  const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ')||'open scenery';
+  const diff=DIFF_EN[r.difficulty4]||'an easy';
+  if(r.id==='shunhuang-verified'){
+    return 'Shunhuang Old Road, a riverside route that was actually ridden. Twelve point eight kilometres one way, almost completely flat, '
+      +'following the Wenyu River system eastwards. Surface: almost entirely flat, good for leisure riding. '
+      +'Scenery: the Wenyu, Qing and Longdao rivers run alongside. Best for beginners and easy scenic rides. '
+      +'Tip: spring through autumn is best; in winter the riverside scenery is much less impressive.';
+  }
+  return 'A '+r.distanceKm+' kilometre route near '+area+', generated from real OpenStreetMap road data, rated '+diff+' difficulty. '
+    +'Landscape: '+sc+'. Confirm current conditions on a map before riding.';
+}
+/* read route intro aloud from detail page — follows VOICE language, not UI language */
 function speakIntro(r){
-  const lang=LANG==='zh'?'zh-CN':'en-US';
-  const txt=leadOf(r)+' '+(pointsOf(r).map(p=>p.label+'：'+p.text).join(' ')).slice(0,300);
-  speak(txt,lang,true);
+  speak(speakIntroText(r),curVoiceLang,true);
 }
 
 /* ============ shell ============ */
@@ -1070,6 +1150,36 @@ function renderShell(){
     'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, verified, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02); the raw WGS-84 route coordinates are converted on the fly to align, and the marker moves along the real track. Voice uses the browser Web Speech API in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference, not taken by the rider). Feedback and model weights are stored locally in the browser.');
   document.querySelectorAll('.seasonbtn').forEach((b,i)=>b.textContent=sname(['spring','summer','autumn','winter'][i]));
 }
+/* ============ cover ============ */
+function renderCover(){
+  const k=document.getElementById('coverKicker'),en=document.getElementById('coverEn'),
+    tag=document.getElementById('coverTag'),btn=document.getElementById('coverEnter'),
+    lg=document.getElementById('coverLang');
+  if(!k)return;
+  k.textContent=T('AI 与生活 · 中学生科技创新作品','AI & LIFE · STUDENT TECHNOLOGY PROJECT');
+  en.textContent=T('骑迹 · 会看季节的骑行伴侣','QIJI · SEASONAL CYCLING COMPANION');
+  tag.innerHTML=LANG==='zh'
+    ?'同一条路，不同季节，推荐不一样。<br>真实骑友的反馈，会让推荐变得更好。'
+    :'The same road, different seasons, different recommendations.<br>Real rider feedback makes the model learn and improve.';
+  btn.textContent=T('开始探索 →','Start exploring →');
+  lg.textContent=LANG==='zh'?'EN / 英文':'中文 / Chinese';
+  document.getElementById('cs1').textContent=T('候选路线','candidate routes');
+  document.getElementById('cs2').textContent=T('精选路线','curated routes');
+  document.getElementById('cs3').textContent=T('季节动态推荐','seasonal rankings');
+  document.getElementById('cs4').textContent=T('会学习的推荐模型','learning recommender');
+}
+function enterApp(){const c=document.getElementById('cover');if(!c)return;
+  c.classList.add('hide');setTimeout(()=>{if(c.parentNode)c.parentNode.removeChild(c);},750);
+  try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}}
+(function(){
+  const btn=document.getElementById('coverEnter');if(btn)btn.onclick=enterApp;
+  const lg=document.getElementById('coverLang');if(lg)lg.onclick=()=>{
+    LANG=LANG==='zh'?'en':'zh';document.documentElement.lang=LANG==='zh'?'zh-CN':'en';
+    if(!nav.route)curVoiceLang=(LANG==='zh')?'zh-CN':'en-US';
+    renderCover();renderShell();renderChips();renderHighlight();renderList();if(state.view==='map')renderMap();
+  };
+  renderCover();
+})();
 function setSeason(s){state.season=s;
   document.querySelectorAll('.seasonbtn').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
   renderHighlight();renderList();if(state.view==='map')renderMap();}
@@ -1084,6 +1194,7 @@ document.getElementById('tabList').onclick=()=>setView('list');
 document.getElementById('tabMap').onclick=()=>setView('map');
 document.getElementById('langBtn').onclick=()=>{
   LANG=LANG==='zh'?'en':'zh';document.documentElement.lang=LANG==='zh'?'zh-CN':'en';
+  if(!nav.route)curVoiceLang=(LANG==='zh')?'zh-CN':'en-US';
   if(state.tag!==T('全部','All'))state.tag=T('全部','All');
   renderShell();renderChips();renderHighlight();renderList();if(state.view==='map')renderMap();
   if(!document.getElementById('detail').classList.contains('hidden'))openDetail(state.detailId);
@@ -1094,6 +1205,8 @@ renderShell();renderChips();setSeason(state.season);
 (function(){
   const h=location.hash.slice(1);if(!h)return;
   const p=new URLSearchParams(h);
+  /* any demo deep link skips the cover so #route / #nav links land directly on content */
+  if(p.get('lang')||p.get('view')||p.get('route')||p.get('nav'))enterApp();
   if(p.get('lang')==='en'){LANG='en';document.documentElement.lang='en';renderShell();renderChips();renderHighlight();renderList();}
   if(p.get('view')==='map')setView('map');
   const rid=p.get('route');
