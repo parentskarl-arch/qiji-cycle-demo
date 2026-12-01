@@ -175,7 +175,8 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
   align-items:center;justify-content:center;font-size:20px;flex:none}
 .navsub{font-size:12px;color:#9fc4b6;margin-top:5px}
 .navmid{flex:1;position:relative;overflow:hidden;min-height:0}
-.navmid svg{width:100%;height:100%;display:block}
+/* 兜底 SVG 用独立容器限定作用域，绝不能用 .navmid svg —— 那会误伤 Leaflet 画线路的 SVG，把它撑变形导致线路消失 */
+.navmap-fallback svg{width:100%;height:100%;display:block}
 #navMap{position:absolute;inset:0;height:100%;min-height:320px;background:#163129}
 #navMap .leaflet-container{background:#eef4f1;font-family:inherit}
 /* rider position marker: pulsing halo + direction arrow, always on top */
@@ -187,10 +188,11 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .rider-pin .core{position:relative;width:22px;height:22px;border-radius:50%;background:#e05c3b;
   border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;
   color:#fff;font-size:12px;line-height:1}
-/* 方向箭头绕图标中心(距自身顶端 26px)旋转；用 CSS transition 平滑，JS 不再逐帧硬转，避免疯狂转圈 */
+/* 方向箭头：只由 JS 的强阻尼低通滤波驱动，绝不再叠加 CSS transition ——
+   两者同时改 transform 会互相打断，箭头持续"追赶"目标角而疯狂抖动。 */
 .rider-pin .arrow{position:absolute;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;
   border-bottom:13px solid #e05c3b;top:-9px;left:50%;margin-left:-7px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));
-  transform-origin:50% 26px;transition:transform .45s ease-out}
+  transform-origin:50% 26px}
 /* 首页地图上的路线编号标签 */
 .routepin{width:24px;height:24px;border-radius:50%;background:#fff;color:#16302a;border:2px solid currentColor;
   display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
@@ -996,6 +998,7 @@ function wgs84ToGcj02(lat,lon){
   return [lat+dlat,lon+dlon];
 }
 let nav={timer:null,route:null,dist:0,total:1,speed:1,paused:false,cues:[],cueIdx:0};
+let navRef=null;  /* guards intro voice callbacks against a restarted/new navigation */
 function navCum(pts){
   const cum=[0];for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i];
@@ -1011,6 +1014,30 @@ function navPointAt(pts,cum,d){
 }
 function bearingDeg(a,b){const dx=(b.longitude-a.longitude)*Math.cos(a.latitude*Math.PI/180),dy=b.latitude-a.latitude;
   return (Math.atan2(dx,dy)*180/Math.PI+360)%360;}
+/* 导航专用轨迹：闭环环线（起点/终点几乎重合）会让红点绕圈、箭头疯转。
+   这里把环线压成"从起点到最远点"的单向段；本身单向的轨迹（如顺黄路）原样返回。 */
+const RLAT_M=110540,RLON_M=111320;
+function metersXY(a,b){return Math.hypot((b.longitude-a.longitude)*RLON_M*Math.cos(a.latitude*Math.PI/180),(b.latitude-a.latitude)*RLAT_M);}
+function navTrack(pts){
+  if(!pts||pts.length<3)return pts||[];
+  let plen=0;for(let i=1;i<pts.length;i++)plen+=metersXY(pts[i-1],pts[i]);
+  const net=metersXY(pts[0],pts[pts.length-1]);
+  if(plen>0&&net/plen>0.5)return pts;  /* already a forward route — keep it untouched */
+  /* find the farthest point from start, then keep only monotonically-forward points */
+  const st=pts[0];let fi=1,fd=-1;
+  for(let i=1;i<pts.length;i++){const d=metersXY(st,pts[i]);if(d>fd){fd=d;fi=i;}}
+  if(fd<80)return pts;
+  const vx=(pts[fi].longitude-st.longitude)*RLON_M*Math.cos(st.latitude*Math.PI/180),vy=(pts[fi].latitude-st.latitude)*RLAT_M;
+  const vn=Math.hypot(vx,vy)||1,ux=vx/vn,uy=vy/vn;
+  const proj=p=>(p.longitude-st.longitude)*RLON_M*Math.cos(st.latitude*Math.PI/180)*ux+(p.latitude-st.latitude)*RLAT_M*uy;
+  let best=-1e9;const keep=[st];
+  for(let i=1;i<=fi;i++){const t=proj(pts[i]);if(t>best+50){keep.push(pts[i]);best=t;}}
+  if(keep.length<4)return pts;
+  const dense=[keep[0]];
+  for(let i=1;i<keep.length;i++){const a=keep[i-1],b=keep[i],d=metersXY(a,b),n=Math.max(1,Math.ceil(d/100));
+    for(let k=1;k<=n;k++)dense.push({latitude:a.latitude+(b.latitude-a.latitude)*k/n,longitude:a.longitude+(b.longitude-a.longitude)*k/n});}
+  return dense;
+}
 function dirName(deg,lang){const zh=['北','东北','东','东南','南','西南','西','西北'],en=['north','northeast','east','southeast','south','southwest','west','northwest'];
   const L=lang||'zh-CN';const a=(L.toLowerCase().startsWith('zh')?zh:en)[Math.round(deg/45)%8];return a;}
 /* text chosen by VOICE language (not UI language) so the spoken text matches the voice */
@@ -1030,7 +1057,7 @@ const SCENE_NARR={
   park:{zh:'进入公园绿道，路面平、人多，注意礼让。',en:'A park greenway now — smooth surface and more people, so yield gently.'}
 };
 function buildNarration(r,total){
-  const km=(r.distanceKm||total/1000), scn=r.scenery||[], s=r.season||{};
+  const km=Math.round(total/1000*10)/10, scn=r.scenery||[], s=r.season||{};
   const gain=r.cumulativeGain||0, season=s.best||'summer';
   const cues=[];
   const push=(p,tag,zh,en)=>{if(p>=0&&p<1)cues.push({p,tag,zh,en});};
@@ -1089,12 +1116,13 @@ function initNavMap(r){
   const el=document.getElementById('navMap');if(!el||typeof L==='undefined')return false;
   el.innerHTML='';
   try{
-    const lc=wgs84ToGcj02(r.polyline[0].latitude,r.polyline[0].longitude);
+    const path=(nav&&nav.path)||r.polyline;
+    const lc=wgs84ToGcj02(path[0].latitude,path[0].longitude);
     navMap=L.map(el,{zoomControl:false,attributionControl:false}).setView(lc,14);
     L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
       {subdomains:'1234',maxZoom:18,minZoom:10}).addTo(navMap);
-    /* 绘制时一次性转成 GCJ-02，全程用同一份坐标，杜绝骑行点与线路错位 */
-    const latlngs=r.polyline.map(p=>wgs84ToGcj02(p.latitude,p.longitude));
+    /* 绘制时一次性转成 GCJ-02，全程用同一份坐标（导航单向轨迹），杜绝骑行点与线路错位 */
+    const latlngs=path.map(p=>wgs84ToGcj02(p.latitude,p.longitude));
     navLayers.gcj=latlngs;
     /* 完整线路：白色描边 + 深绿主线。smoothFactor:0 保留全部点，线路清晰不断线 */
     navLayers.casing=L.polyline(latlngs,{color:'#ffffff',weight:11,opacity:.9,smoothFactor:0,lineCap:'round'}).addTo(navMap);
@@ -1173,8 +1201,10 @@ function navSvg(r,cur){
 }
 function startNav(r){
   const ov=document.getElementById('navOverlay');ov.classList.remove('navhide');
-  const cum=navCum(r.polyline);nav={timer:null,route:r,dist:0,total:cum[cum.length-1],speed:1,paused:false,cum:cum,
-    cues:buildNarration(r,cum[cum.length-1]),cueIdx:0};
+  const path=navTrack(r.polyline);
+  const cum=navCum(path);
+  nav={timer:null,route:r,path:path,dist:0,total:cum[cum.length-1],speed:1,paused:false,cum:cum,
+    cues:buildNarration(r,cum[cum.length-1]),cueIdx:0,introHold:true};
   state.navFollow=true;_navLastPan=0;_navPanning=false;_navSmoothDeg=null;
   ov.innerHTML=`<div class="navtop">
       <div class="navnext"><span class="navarrow">➤</span><span id="navDir">${T('准备出发','Ready to go')}</span></div>
@@ -1185,7 +1215,7 @@ function startNav(r){
     </div>
     <div class="navbot">
       <div class="navstats"><span>${T('已骑','Ridden')} <b id="navDone">0.00</b> km</span>
-        <span>${T('剩余','Left')} <b id="navLeft">${r.distanceKm}</b> km</span>
+        <span>${T('剩余','Left')} <b id="navLeft">${(cum[cum.length-1]/1000).toFixed(2)}</b> km</span>
         <span>${T('预计用时','Est. time')} ${r.estimatedMinutes} ${T('分钟','min')}</span></div>
       <div class="navprog"><i id="navBar"></i></div>
       <div class="navctrl"><button id="navPause">⏸ ${T('暂停','Pause')}</button>
@@ -1210,15 +1240,49 @@ function startNav(r){
     document.getElementById('navPause').textContent=nav.paused?(LANG==='zh'?'▶ 继续':'▶ Resume'):(LANG==='zh'?'⏸ 暂停':'⏸ Pause');};
   document.getElementById('navSpeed').onclick=()=>{nav.speed=nav.speed===1?4:nav.speed===4?10:1;
     document.getElementById('navSpeed').textContent='⏩ '+nav.speed+'× '+(LANG==='zh'?'速（演示加速）':'speed (demo)');};
-  document.getElementById('navRestart').onclick=()=>{stopSpeaking();nav.dist=0;nav.paused=false;nav.arrived=false;nav.cueIdx=0;_navSmoothDeg=null;_navLastPan=0;_navPanning=false;
-    const cap=document.getElementById('navCaption');if(cap){cap.classList.remove('show');document.getElementById('capText').textContent='';}
-    const rb=document.getElementById('navBar');if(rb)rb.style.width='0%';
-    if(navMap&&navLayers.dot){try{navMap.setView(wgs84ToGcj02(r.polyline[0].latitude,r.polyline[0].longitude),navMap.getZoom(),{animate:false});}catch(e){}}
-    if(!nav.timer)nav.timer=setInterval(tickNav,60);tickNav();};
+  document.getElementById('navRestart').onclick=()=>beginIntro();
   _navSmoothDeg=null;
+  beginIntro();
+}
+/* 开场引导：红点停在起点，字幕展示路线介绍、语音播报开场语；播完再起步。
+   这样"介绍还没念完就已经骑了四分之一"的节奏错乱被彻底消除。 */
+function beginIntro(){
   stopSpeaking();
-  tickNav();  /* fires cue 0 (start) — the opening line, no duplicate announcement */
-  nav.timer=setInterval(tickNav,60);
+  nav.dist=0;nav.paused=false;nav.arrived=false;nav.cueIdx=0;nav.introHold=true;
+  _navSmoothDeg=null;_navLastPan=0;_navPanning=false;
+  const cap=document.getElementById('navCaption');if(cap){cap.classList.remove('show');document.getElementById('capText').textContent='';}
+  const rb=document.getElementById('navBar');if(rb)rb.style.width='0%';
+  document.getElementById('navDone').textContent='0.00';
+  document.getElementById('navLeft').textContent=(nav.total/1000).toFixed(2);
+  document.getElementById('navPause').textContent=LANG==='zh'?'⏸ 暂停':'⏸ Pause';
+  const vp=document.getElementById('navSpeed');if(vp)vp.textContent='⏩ 1× '+(LANG==='zh'?'速（演示加速）':'speed (demo)');
+  if(navMap&&navLayers.dot){try{navMap.setView(wgs84ToGcj02(nav.path[0].latitude,nav.path[0].longitude),navMap.getZoom(),{animate:false});}catch(e){}}
+  /* show the opening cue card while the rider waits at the start */
+  const c0=nav.cues[0];
+  if(c0){showCaption(c0,curVoiceLang,0,nav.total);nav.cueIdx=1;}
+  document.getElementById('navDir').textContent=T('路线介绍 · 准备出发','Route intro · ready to go');
+  const VL=curVoiceLang||'zh-CN';
+  if(!nav.timer)nav.timer=setInterval(tickNav,60);
+  /* Hold the rider at the start until the intro has actually been on screen long enough.
+     We use an estimated reading time as a MINIMUM, and the voice onend as a signal —
+     browsers vary on onend, so neither alone is reliable. */
+  const introText=c0?VT(c0.zh,c0.en,VL):'';
+  const estMs=isZhVoice()
+    ? Math.min(8000,Math.max(3400,introText.length*250))
+    : Math.min(8000,Math.max(3400,introText.split(/\s+/).length*430));
+  const t0=Date.now();let started=false;
+  const go=()=>{
+    if(started||!nav||nav!==navRef)return;
+    const left=estMs-(Date.now()-t0);
+    if(left>60){setTimeout(go,left);return;}  /* ensure the intro card is seen/read */
+    started=true;clearTimeout(hard);
+    nav.introHold=false;
+    document.getElementById('navDir').textContent=T('沿路线出发','Set off along the route');
+  };
+  const hard=setTimeout(go,estMs+1200);  /* fallback when no speech engine at all */
+  navRef=nav;
+  if(voiceOn&&c0)speak(introText,VL,true,CUE_STYLE.START,go);
+  else setTimeout(go,estMs);
 }
 /* cue labels for the top strip and subtitle tag (UI-language, independent of voice) */
 const TAG_LABEL={START:['出发','Start'],SCENERY:['沿线景观','Scenery'],CLIMB:['爬坡提醒','Climb'],
@@ -1248,13 +1312,21 @@ function showCaption(cue,VL,dist,total){
 }
 function tickNav(){
   if(!nav.route||nav.paused)return;
+  /* 开场引导阶段：红点停在起点，先把路线介绍字幕与开场语讲完再起步。
+     解决"介绍还没念完就已经骑了四分之一"的节奏错乱。 */
+  if(nav.introHold){
+    const startPt=nav.path[0];
+    const cur0={lat:startPt.latitude,lon:startPt.longitude,idx:0};
+    if(navMap)updateNavMap(cur0,false,0,0);
+    return; /* 距离不推进，等 beginRide() 解除 hold */
+  }
   nav.dist=Math.min(nav.total,nav.dist+nav.total/1050*nav.speed);
-  const cur=navPointAt(nav.route.polyline,nav.cum,nav.dist);
+  const cur=navPointAt(nav.path,nav.cum,nav.dist);
   /* 方向用更远的前视点(300m)跨过密集折点，得到稳定的路段朝向，不再逐点甩头 */
-  const ahead=navPointAt(nav.route.polyline,nav.cum,Math.min(nav.total,nav.dist+300));
+  const ahead=navPointAt(nav.path,nav.cum,Math.min(nav.total,nav.dist+300));
   const deg=bearingDeg({latitude:cur.lat,longitude:cur.lon},{latitude:ahead.lat,longitude:ahead.lon});
   if(navMap)updateNavMap(cur,true,deg,cur.idx);
-  else{const fb=document.querySelector('.navmap-fallback');if(fb)fb.innerHTML=navSvg(nav.route,cur);}
+  else{const fb=document.querySelector('.navmap-fallback');if(fb)fb.innerHTML=navSvg({polyline:nav.path},cur);}
   const pct=nav.dist/nav.total;
   document.getElementById('navBar').style.width=(pct*100).toFixed(1)+'%';
   document.getElementById('navDone').textContent=(nav.dist/1000).toFixed(2);
@@ -1326,8 +1398,8 @@ function _pumpSpeak(){
     u.lang=item.lang||'zh-CN';u.rate=st.rate||baseRate;
     u.pitch=st.pitch||1;u.volume=st.volume||1;
     const v=pickVoice(u.lang);if(v)u.voice=v;
-    u.onend=()=>{_speaking=false;_pumpSpeak();};
-    u.onerror=()=>{_speaking=false;_pumpSpeak();};
+    const done=()=>{_speaking=false;if(typeof item.onDone==='function'){try{item.onDone();}catch(e){}}_pumpSpeak();};
+    u.onend=done;u.onerror=done;
     _speaking=true;
     window.speechSynthesis.speak(u);
     // Chrome pauses long queues after ~15s; periodically nudge it awake
@@ -1339,14 +1411,14 @@ function _pumpSpeak(){
     },9000);
   }catch(e){_speaking=false;_pumpSpeak();}
 }
-function speak(text,lang,instant,style){
-  if(!voiceOn||!text)return;
+function speak(text,lang,instant,style,onDone){
+  if(!voiceOn||!text){if(typeof onDone==='function')setTimeout(onDone,50);return;}
   try{
-    if(!('speechSynthesis' in window))return;
+    if(!('speechSynthesis' in window)){if(typeof onDone==='function')setTimeout(onDone,50);return;}
     if(instant){window.speechSynthesis.cancel();_speakQueue=[];_speaking=false;if(_keepAlive){clearInterval(_keepAlive);_keepAlive=null;}}
-    _speakQueue.push({text:text,lang:lang||'zh-CN',style:style||null});
+    _speakQueue.push({text:text,lang:lang||'zh-CN',style:style||null,onDone:onDone||null});
     _pumpSpeak();
-  }catch(e){}
+  }catch(e){if(typeof onDone==='function')setTimeout(onDone,50);}
 }
 function stopSpeaking(){
   try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(e){}
