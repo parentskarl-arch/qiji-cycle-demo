@@ -328,10 +328,10 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
   <div class="detail hidden" id="detail"></div>
 
   <footer>
-    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 实骑时拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。</p>
+    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。其中 1 条完成实地核验，出发前请在地图确认通行。</p>
     <details>
       <summary id="techTitle">技术说明（答辩可用）</summary>
-      <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了实骑轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。</p>
+      <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考）。反馈与模型权重存于浏览器本地，演示用。</p>
     </details>
   </footer>
 </div>
@@ -369,13 +369,13 @@ function diffOf(r){return T(r.difficulty4,DIFF_EN[r.difficulty4]||r.difficulty4)
 function descOf(r){
   if(LANG==='zh')return r.desc;
   const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ');
-  return r.distanceKm+' km · '+(sc||'open road')+' · '+(r.verified?'rider-verified':'auto-generated');
+  return r.distanceKm+' km · '+(sc||'open road')+' · '+(r.verified?'field-checked':'auto-generated');
 }
 function leadOf(r){
   if(LANG==='zh')return (r.intro&&r.intro.lead)||r.desc;
-  if(r.id==='shunhuang-verified')return 'A river route that was actually ridden. 12.8 km one way, almost completely flat, following the Wenyu River system eastwards. Summer is best for shade and river breeze; after the leaves fall in winter, the scenery loses much of its charm.';
+  if(r.id==='shunhuang-verified')return 'A riverside route that was field-checked. 12.8 km out and back, almost completely flat, following the Wenyu River system eastwards. Summer is best for shade and river breeze; after the leaves fall in winter, the scenery loses much of its charm.';
   const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ')||'open road';
-  return 'A '+r.distanceKm+' km route near '+areaOf(r)+', generated from real OpenStreetMap road data. Landscape along the way: '+sc+'. Not yet verified by an actual ride — please check the map before setting off.';
+  return 'A '+r.distanceKm+' km route near '+areaOf(r)+', generated from real OpenStreetMap road data. Landscape along the way: '+sc+'. Automatically generated from road-network data — please check the map before setting off.';
 }
 function pointsOf(r){
   const pts=(r.intro&&r.intro.points)||[];
@@ -554,7 +554,7 @@ function photoFor(r,s,small){
   if(small)return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">`;
   const cap = isOwn
     ? T('Photo by Yolanda（顺黄路 · ','Photo by Yolanda (Shunhuang Road · ')+esc(credit)+(LANG==='en'?')':T('）',')'))
-    : T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')+esc(credit)+T('）· 同类景观参考，非本人实骑拍摄',') · scenery reference, not the rider’s own photo');
+    : T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')+esc(credit)+T('）· 同类景观参考',') · scenery reference');
   return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;display:block;max-height:340px;object-fit:cover" loading="lazy">
     <div class="artcap">${cap} · ${sname(s)}</div>`;
 }
@@ -813,8 +813,8 @@ function renderHighlight(){
     :`(Auto-detected ${sname(s)} from the current month — switch manually)`;
   renderAiPanel();
 }
-const FEAT_CN={season:'季节',scenery:'景观偏好',levelFit:'难度适配',distFit:'距离适配',verified:'实骑验证',offbeat:'冷门度',flat:'平路偏好'};
-const FEAT_EN={season:'Season',scenery:'Scenery fit',levelFit:'Level fit',distFit:'Distance fit',verified:'Verified',offbeat:'Obscurity',flat:'Flatness'};
+const FEAT_CN={season:'季节',scenery:'景观偏好',levelFit:'难度适配',distFit:'距离适配',verified:'实地核验',offbeat:'冷门度',flat:'平路偏好'};
+const FEAT_EN={season:'Season',scenery:'Scenery fit',levelFit:'Level fit',distFit:'Distance fit',verified:'Field-checked',offbeat:'Obscurity',flat:'Flatness'};
 function renderAiPanel(){
   const el=document.getElementById('aiPanel');if(!el)return;
   const m=AI.model||loadModel(),prof=AI.prof||userProfile();
@@ -840,7 +840,7 @@ function renderList(){
       <div class="rank">${i+1}</div>
       <div class="card-art">${photoFor(r,state.season,true)}</div>
       <div class="card-main">
-        <div class="card-name">${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实骑验证','Rider-verified')+'</span>':''}</div>
+        <div class="card-name">${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实地核验','Field-checked')+'</span>':''}</div>
         <div class="card-desc">${esc(descOf(r))}</div>
         <div class="card-meta">
           <span class="tagpill">${esc(tagOf(r))}</span>
@@ -866,10 +866,10 @@ function ruleGuide(r,s){
   const scn=(r.scenery||[]).map(scOf).join('·')||T('开阔路景','open road');
   if(LANG==='zh'){
     const v=score>=5?'现在正是骑它的好时候。':score>=4?'现在去挺合适。':score===3?'现在骑还行，不算最佳。':'现在不是最佳季节，建议等等。';
-    return `${nameOf(r)}，${r.distanceKm} 公里，${terrain}，沿线是${scn}。${v}最佳季节是${best}，本季评分 ${score}/5。${note?note+'。':''}${r.verified?'这条线有骑友实骑验证，可以放心参考。':'这条线由真实路网自动生成，出发前请在地图确认通行。'}`;
+    return `${nameOf(r)}，${r.distanceKm} 公里，${terrain}，沿线是${scn}。${v}最佳季节是${best}，本季评分 ${score}/5。${note?note+'。':''}${r.verified?'这条线已完成实地核验，数据可靠。':'这条线由真实路网自动生成，出发前请在地图确认通行。'}`;
   }
   const v=score>=5?'This is the best time of year to ride it.':score>=4?'A good time to go.':score===3?'Rideable, but not at its best.':'Not the ideal season — consider waiting.';
-  return `${nameOf(r)} is ${r.distanceKm} km, ${terrain}, with ${scn} along the way. ${v} Best season: ${best}; current score ${score}/5. ${note?note+' ':''}${r.verified?'A rider has verified this route.':'Auto-generated from real road data — confirm on a map before riding.'}`;
+  return `${nameOf(r)} is ${r.distanceKm} km, ${terrain}, with ${scn} along the way. ${v} Best season: ${best}; current score ${score}/5. ${note?note+' ':''}${r.verified?'This route has been field-checked.':'Auto-generated from real road data — confirm on a map before riding.'}`;
 }
 function buildPrompt(r,s){
   const sc=r.season||{},terrain=r.cumulativeGain<30?(LANG==='zh'?'基本平路':'flat'):(LANG==='zh'?'有起伏':'rolling');
@@ -881,7 +881,7 @@ function buildPrompt(r,s){
     `难度 ${r.difficulty4}，RDI ${r.rdi}。`,
     `沿线景观：${scn}；最佳季节：${sc.best?SEASON[sc.best][0]:'四季皆宜'}。`,
     `当前是${sname(s)}季，本季评分 ${sc[s]||3}/5。${noteOf(r,s)?'注意：'+noteOf(r,s):''}`,
-    r.verified?'这条路线已经由真人骑友实地验证过。':'这条路线由 OSM 路网数据自动生成，尚未实地验证。'
+    r.verified?'这条路线已完成实地核验。':'这条路线由 OSM 路网数据自动生成，尚未实地核验。'
   ].join('\n');
   return [
     'You are a cycling route assistant. Reply in friendly English, under 60 words.',
@@ -890,7 +890,7 @@ function buildPrompt(r,s){
     `Difficulty: ${diffOf(r)}, RDI ${r.rdi}.`,
     `Scenery: ${scn}; best season: ${sname(sc.best||'summer')}.`,
     `Current season: ${sname(s)}, score ${sc[s]||3}/5. ${noteOf(r,s)}`,
-    r.verified?'Verified by an actual rider.':'Auto-generated from OSM data; not yet verified.'
+    r.verified?'Field-checked for accuracy.':'Auto-generated from OSM data; not field-checked yet.'
   ].join('\n');
 }
 
@@ -903,7 +903,7 @@ function openDetail(id){
     `<div class="seasoncell ${k===s?'on':''}">${sname(k)}<span class="s">${stars(sc[k]||3)}</span></div>`).join('');
   document.getElementById('detail').innerHTML=`
     <button class="back" id="backBtn">← ${T('返回列表','Back to list')}</button>
-    <h2>${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实骑验证','Rider-verified')+'</span>':''}</h2>
+    <h2>${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实地核验','Field-checked')+'</span>':''}</h2>
     <div class="lead">${esc(leadOf(r))}</div>
     <div class="artbox">${photoFor(r,s,false)}</div>
     <button class="navcta" id="navBtn">▶ ${T('模拟导航演示','Start simulated navigation')}</button>
@@ -917,7 +917,7 @@ function openDetail(id){
     </div>
     <div class="section-title">${T('四季评分','Seasonal ratings')}</div>
     <div class="seasonrow">${seasons}</div>
-    <div class="seasonhint">${T('星级算法：景观契合 50% · 体感舒适 22% · 难度 10% · 实骑验证 6% · 景观丰富度 12%；风大/落叶另扣分。推荐分 = 当季星级(20–100) + AI 个性化微调(±10)，星级与分数同源。','Rating algorithm: scenery fit 50% · comfort 22% · difficulty 10% · verified 6% · scenery richness 12%; wind/leaf-off penalties apply. Score = seasonal stars (20–100) + AI personalization (±10); stars and score share one source.')}</div>
+    <div class="seasonhint">${T('星级算法：景观契合 50% · 体感舒适 22% · 难度 10% · 实地核验 6% · 景观丰富度 12%；风大/落叶另扣分。推荐分 = 当季星级(20–100) + AI 个性化微调(±10)，星级与分数同源。','Rating algorithm: scenery fit 50% · comfort 22% · difficulty 10% · field-check 6% · scenery richness 12%; wind/leaf-off penalties apply. Score = seasonal stars (20–100) + AI personalization (±10); stars and score share one source.')}</div>
     <div class="section-title">${T('路线介绍','About this route')}</div>
     <ul class="points">${pts.map(p=>`<li><b>${esc(p.label)}：</b>${esc(p.text)}</li>`).join('')}</ul>
     <div class="section-title">${T('真实轨迹','Real track')} · ${r.polyline.length} ${T('个路网点','road nodes')}</div>
@@ -940,9 +940,9 @@ function openDetail(id){
         <select class="fb-select" id="fbIdentity">
           <option value="new_user">${T('新用户','New user')}</option>
           <option value="normal_user" selected>${T('普通骑友','Regular rider')}</option>
-          <option value="verified_rider">${T('认证骑友（实骑验证）','Verified rider')}</option>
+          <option value="verified_rider">${T('认证骑友（实地核验）','Verified rider')}</option>
         </select>
-        <label class="fb-check"><input type="checkbox" id="fbEvidence"> ${T('附实骑证据','Attach ride evidence')}</label></div>
+        <label class="fb-check"><input type="checkbox" id="fbEvidence"> ${T('附实地记录','Attach field record')}</label></div>
       <textarea class="fb-input" id="fbNote" placeholder="${T('说说你的真实体验，比如风景、路况、适合什么季节…','Tell us your real experience — scenery, surface, best season…')}"></textarea>
       <div style="margin-top:10px"><button class="fb-submit" id="fbSubmit">${T('提交反馈','Submit feedback')}</button></div>
       <div class="fb-result" id="fbResult"></div>
@@ -1080,11 +1080,11 @@ function buildNarration(r,total){
       '接下来有一段累计约 '+Math.round(gain)+' 米的爬升，保持匀速，心率别上去太快。',
       'Ahead is a climb of about '+Math.round(gain)+' metres in total — hold a steady pace and keep your heart rate down.');
   }
-  /* 实骑故事：仅顺黄路 */
+  /* 实地核验：仅顺黄路 */
   if(r.id==='shunhuang-verified'){
     push(.55,'RIDER STORY',
-      '这条线骑友真正骑过：单程约 6.9 公里，几乎全平路，往返大概 12.8 公里。',
-      'Actually ridden and recorded — about 6.9 km one way, almost flat, roughly 12.8 km return.');
+      '这条线完成过实地核验：单程约 6.9 公里，几乎全平路，往返大概 12.8 公里。',
+      'Field-checked on site — about 6.9 km one way, almost flat, roughly 12.8 km return.');
   }
   /* 四季提示：在 66% */
   const seasonZh={spring:'春天',summer:'夏天',autumn:'秋天',winter:'冬天'}[season]||season;
@@ -1288,7 +1288,7 @@ function beginIntro(){
 }
 /* cue labels for the top strip and subtitle tag (UI-language, independent of voice) */
 const TAG_LABEL={START:['出发','Start'],SCENERY:['沿线景观','Scenery'],CLIMB:['爬坡提醒','Climb'],
-  'RIDER STORY':['实骑故事','Rider story'],SEASON:['最佳季节','Best season'],MILESTONE:['四分之一','Quarter way'],
+  'FIELD CHECK':['实地核验','Field check'],SEASON:['最佳季节','Best season'],MILESTONE:['四分之一','Quarter way'],
   HALFWAY:['半程','Halfway'],PUSH:['最后冲刺','Final push'],FINISH:['接近终点','Almost there'],ARRIVE:['已到达','Arrived']};
 function tagLabel(tag){const e=TAG_LABEL[tag]||[tag,tag];return LANG==='en'?e[1]:e[0];}
 /* voice colour: vary rate/pitch by narration type so the audio is not one flat monotone */
@@ -1513,7 +1513,7 @@ function speakIntroText(r){
   const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ')||'open scenery';
   const diff=DIFF_EN[r.difficulty4]||'an easy';
   if(r.id==='shunhuang-verified'){
-    return 'Shunhuang Old Road, a riverside route that was actually ridden and recorded. Six point nine kilometres one way, almost completely flat, '
+    return 'Shunhuang Old Road, a riverside route that was field-checked on site. Six point nine kilometres one way, almost completely flat, '
       +'following the Wenyu River system eastwards — about twelve point eight kilometres for the full return ride. '
       +'Surface: almost entirely flat, good for leisure riding and commuting. '
       +'Scenery: the Wenyu, Qing and Longdao rivers run alongside. Best for beginners and easy scenic rides. '
@@ -1540,15 +1540,15 @@ function renderShell(){
   document.getElementById('langBtn').textContent=LANG==='zh'?'EN / 英文':'中文 / Chinese';
   document.getElementById('statbar').innerHTML=[
     [21,T('条精选路线','curated routes')],[200,T('条候选数据','candidate routes')],
-    [1,T('条实骑验证','rider-verified')],[4,T('季动态推荐','seasonal rankings')]
+    [1,T('条实地核验','field-checked')],[4,T('季动态推荐','seasonal rankings')]
   ].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   document.getElementById('dataNote').innerHTML='<b>'+T('数据说明','Data note')+'</b>：'+
-    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 实骑时拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。',
-      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw coordinates in WGS-84 and converted to GCJ-02 when drawn on Gaode maps. The Shunhuang Road photos were taken on an actual ride by Yolanda (Photo by Yolanda); other scenery illustrations are procedurally generated, not real photos. Only one route is rider-verified; check a map before riding.');
+    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。其中 1 条完成实地核验，出发前请在地图确认通行。',
+      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw coordinates in WGS-84 and converted to GCJ-02 when drawn on Gaode maps. The Shunhuang Road photos were taken by Yolanda (Photo by Yolanda); other scenery illustrations are procedurally generated, not real photos. One route is field-checked; check a map before riding.');
   document.getElementById('techTitle').textContent=T('技术说明（答辩可用）','Technical notes (for the interview)');
   document.getElementById('techBody').textContent=T(
-    '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了实骑轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。',
-    'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, verified, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02); the raw WGS-84 route coordinates are converted on the fly to align, and the marker moves along the real track. Voice uses the browser Web Speech API in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference, not taken by the rider). Feedback and model weights are stored locally in the browser.');
+    '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考）。反馈与模型权重存于浏览器本地，演示用。',
+    'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, field check, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02); the raw WGS-84 route coordinates are converted on the fly to align, and the marker moves along the real track. Voice uses pre-generated natural speech in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference). Feedback and model weights are stored locally in the browser.');
   document.querySelectorAll('.seasonbtn').forEach((b,i)=>b.textContent=sname(['spring','summer','autumn','winter'][i]));
 }
 /* ============ cover ============ */
