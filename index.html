@@ -366,6 +366,8 @@ function noteOf(r,s){
   return NOTE_EN[s]||'Conditions may vary in this season; check before riding.';
 }
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n);}
+/* 推荐分转星级：档位阈值重新拉开，避免四季看起来都是四五颗星 */
+function recommendStars(score){return score>=78?5:score>=66?4:score>=52?3:score>=38?2:1;}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 /* ============ AI recommendation engine (learns from feedback) ============ */
@@ -374,7 +376,8 @@ const MODEL_KEY='qiji_ai_model_v2';
 const WEIGHT={verified_rider:3,normal_user:1,new_user:0.5};
 /* features: season, scenery, difficulty-fit, distance-fit, verified, offbeat, flatness */
 const FEATS=['season','scenery','levelFit','distFit','verified','offbeat','flat'];
-const W0={season:0.36,scenery:0.14,levelFit:0.12,distFit:0.10,verified:0.14,offbeat:0.08,flat:0.06};
+/* v2 权重：季节占比从 36% 提到 46%，其余按信息量重新分配，拉开不同季节的推荐档位 */
+const W0={season:0.46,scenery:0.11,levelFit:0.09,distFit:0.07,verified:0.12,offbeat:0.08,flat:0.07};
 let state={season:'',tag:'全部',view:'list',detailId:null,myStars:0};
 function monthSeason(){const m=new Date().getMonth()+1;return (m>=12||m<=2)?'winter':(m<=5?'spring':(m<=8?'summer':'autumn'));}
 function loadFb(){try{return JSON.parse(localStorage.getItem(FB_KEY)||'{}');}catch(e){return {};}}
@@ -410,7 +413,8 @@ function featureVector(r,s,prof){
 function modelScore(r,s,model,prof){
   const f=featureVector(r,s,prof);let z=0;
   FEATS.forEach(k=>z+=(model.w[k]||0)*f[k]);
-  return Math.round(Math.max(20,Math.min(100,z*100))*100)/100;
+  /* 以 0.62 为基准线性拉伸 1.5 倍，冬夏差异不再挤在 60–80 分区间 */
+  return Math.round(Math.max(20,Math.min(100,50+(z-0.62)*150))*100)/100;
 }
 /* train weights by gradient descent on all feedback */
 function trainModel(){
@@ -709,7 +713,7 @@ function renderList(){
         </div>
       </div>
       <div class="score">
-        <div class="stars">${stars(r.season[state.season])}</div>
+        <div class="stars">${stars(recommendStars(r.recommendScore))}</div>
         <div class="num">${Math.round(r.recommendScore)}</div>
         <div class="lbl">${T('推荐分','Score')}${r.delta?` <span class="delta">+${r.delta}</span>`:''}</div>
       </div>
@@ -775,6 +779,7 @@ function openDetail(id){
     </div>
     <div class="section-title">${T('四季评分','Seasonal ratings')}</div>
     <div class="seasonrow">${seasons}</div>
+    <div class="seasonhint">${T('权重：最佳季节 24% · 景观契合 40% · 体感舒适 22% · 难度 10% · 实骑验证 6%；风大/落叶另扣分','Weights: best season 24% · scenery fit 40% · comfort 22% · difficulty 10% · verified 6%; wind/leaf-off penalties apply')}</div>
     <div class="section-title">${T('路线介绍','About this route')}</div>
     <ul class="points">${pts.map(p=>`<li><b>${esc(p.label)}：</b>${esc(p.text)}</li>`).join('')}</ul>
     <div class="section-title">${T('真实轨迹','Real track')} · ${r.polyline.length} ${T('个路网点','road nodes')}</div>
