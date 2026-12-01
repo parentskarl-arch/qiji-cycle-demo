@@ -253,10 +253,10 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
   <div class="detail hidden" id="detail"></div>
 
   <footer>
-    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。顺黄路照片由 Yolanda 实骑时拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。</p>
+    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 实骑时拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。</p>
     <details>
       <summary id="techTitle">技术说明（答辩可用）</summary>
-      <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02，与路线坐标同系），红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。</p>
+      <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐，红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。</p>
     </details>
   </footer>
 </div>
@@ -569,7 +569,7 @@ function renderMap(){
     ${grid.join('')}${paths}
     <text x="${pad+6}" y="${pad+16}" font-size="12" fill="#7b9389">${T('北京近郊 · 按真实坐标投影，拖拽/滚轮可浏览','Beijing outskirts · real coordinates · drag / scroll to explore')}</text>
   </g>`;
-  document.getElementById('mapNote').textContent=T('示意地图：由真实 GCJ-02 轨迹坐标投影绘制，不含底图瓦片，不能用作实际导航。','Schematic map: projected from real GCJ-02 track coordinates, no map tiles — not for real navigation.');
+  document.getElementById('mapNote').textContent=T('示意地图：由真实轨迹坐标投影绘制，不含底图瓦片，不能用作实际导航。','Schematic map: projected from real track coordinates, no map tiles — not for real navigation.');
   document.getElementById('mapLegend').innerHTML=TAG_EN&&LANG==='en'
     ? [['Riverside','#e05c3b'],['Lakeside','#1d9e75'],['Hill climb','#ba7517'],['Greenway','#2b7fa8'],['Other','#8b6fc4']].map(x=>`<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('')
     : [['河景红','#e05c3b'],['精选绿','#1d9e75'],['挑战橙','#ba7517'],['绿道蓝','#2b7fa8'],['其他紫','#8b6fc4']].map(x=>`<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join('');
@@ -793,6 +793,27 @@ function closeDetail(){document.getElementById('detail').classList.add('hidden')
   document.getElementById('app').classList.remove('hidden');renderList();renderHighlight();window.scrollTo(0,0);}
 
 /* ============ simulated navigation ============ */
+/* WGS-84 → GCJ-02 (Gaode/AutoNavi tiles). Route data is raw OSM WGS-84;
+   ported from tools/wgs84_to_gcj02.py. Without this, tracks sit ~500m off on Gaode. */
+const GCJ_PI=Math.PI,GCJ_A=6378245.0,GCJ_EE=0.00669342162296594323;
+function _gcjOut(lat,lon){return !(73.66<lon&&lon<135.05&&3.86<lat&&lat<53.55);}
+function _gcjLat(x,y){let r=-100+2*x+3*y+0.2*y*y+0.1*x*y+0.2*Math.sqrt(Math.abs(x));
+  r+=(20*Math.sin(6*x*GCJ_PI)+20*Math.sin(2*x*GCJ_PI))*2/3;
+  r+=(20*Math.sin(y*GCJ_PI)+40*Math.sin(y/3*GCJ_PI))*2/3;
+  r+=(160*Math.sin(y/12*GCJ_PI)+320*Math.sin(y*GCJ_PI/30))*2/3;return r;}
+function _gcjLon(x,y){let r=300+x+2*y+0.1*x*x+0.1*x*y+0.1*Math.sqrt(Math.abs(x));
+  r+=(20*Math.sin(6*x*GCJ_PI)+20*Math.sin(2*x*GCJ_PI))*2/3;
+  r+=(20*Math.sin(x*GCJ_PI)+40*Math.sin(x/3*GCJ_PI))*2/3;
+  r+=(150*Math.sin(x/12*GCJ_PI)+300*Math.sin(x/30*GCJ_PI))*2/3;return r;}
+function wgs84ToGcj02(lat,lon){
+  if(_gcjOut(lat,lon))return [lat,lon];
+  let dlat=_gcjLat(lon-105,lat-35),dlon=_gcjLon(lon-105,lat-35);
+  const rad=lat/180*GCJ_PI;let magic=Math.sin(rad);magic=1-GCJ_EE*magic*magic;
+  const sq=Math.sqrt(magic);
+  dlat=dlat*180/((GCJ_A*(1-GCJ_EE))/(magic*sq)*GCJ_PI);
+  dlon=dlon*180/(GCJ_A/sq*Math.cos(rad)*GCJ_PI);
+  return [lat+dlat,lon+dlon];
+}
 let nav={timer:null,route:null,dist:0,total:1,speed:1,paused:false};
 function navCum(pts){
   const cum=[0];for(let i=1;i<pts.length;i++){
@@ -813,16 +834,17 @@ function dirName(deg,lang){const zh=['北','东北','东','东南','南','西南
   const L=lang||'zh-CN';const a=(L.toLowerCase().startsWith('zh')?zh:en)[Math.round(deg/45)%8];return a;}
 /* text chosen by VOICE language (not UI language) so the spoken text matches the voice */
 function VT(zh,en,lang){return (lang||'zh-CN').toLowerCase().startsWith('zh')?zh:en;}
-/* Leaflet real map with Gaode (GCJ-02) tiles; our route coords are GCJ-02 so they align directly */
+/* Leaflet real map with Gaode (GCJ-02) tiles; route data is WGS-84, convert at draw time */
 let navMap=null,navLayers={};
 function initNavMap(r){
   const el=document.getElementById('navMap');if(!el||typeof L==='undefined')return false;
   el.innerHTML='';
   try{
-    navMap=L.map(el,{zoomControl:false,attributionControl:false}).setView([r.polyline[0].latitude,r.polyline[0].longitude],14);
+    const lc=wgs84ToGcj02(r.polyline[0].latitude,r.polyline[0].longitude);
+    navMap=L.map(el,{zoomControl:false,attributionControl:false}).setView(lc,14);
     L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
       {subdomains:'1234',maxZoom:18,minZoom:10}).addTo(navMap);
-    const latlngs=r.polyline.map(p=>[p.latitude,p.longitude]);
+    const latlngs=r.polyline.map(p=>wgs84ToGcj02(p.latitude,p.longitude));
     navLayers.casing=L.polyline(latlngs,{color:'#fff',weight:9,opacity:.85}).addTo(navMap);
     navLayers.line=L.polyline(latlngs,{color:'#1d9e75',weight:5,opacity:1}).addTo(navMap);
     navLayers.start=L.circleMarker(latlngs[0],{radius:7,color:'#fff',weight:2,fillColor:'#1d9e75',fillOpacity:1}).addTo(navMap);
@@ -842,13 +864,14 @@ function initNavMap(r){
 }
 function updateNavMap(cur,follow,deg){
   if(!navMap||!navLayers.dot)return;
-  navLayers.dot.setLatLng([cur.lat,cur.lon]);
+  const gc=wgs84ToGcj02(cur.lat,cur.lon);
+  navLayers.dot.setLatLng(gc);
   // rotate the direction arrow to match travel bearing
   if(typeof deg==='number'){
     const arrow=navLayers.dot.getElement()&&navLayers.dot.getElement().querySelector('.arrow');
     if(arrow)arrow.style.transform='rotate('+deg+'deg)';
   }
-  if(follow&&state.navFollow!==false)navMap.panTo([cur.lat,cur.lon],{animate:false,duration:0});
+  if(follow&&state.navFollow!==false)navMap.panTo(gc,{animate:false,duration:0});
 }
 function navSvg(r,cur){
   const pts=r.polyline,B=mapBounds(),W=900,H=420,pad=30;
@@ -906,7 +929,8 @@ function startNav(r){
     document.getElementById('navPause').textContent=nav.paused?(LANG==='zh'?'▶ 继续':'▶ Resume'):(LANG==='zh'?'⏸ 暂停':'⏸ Pause');};
   document.getElementById('navSpeed').onclick=()=>{nav.speed=nav.speed===1?4:nav.speed===4?10:1;
     document.getElementById('navSpeed').textContent='⏩ '+nav.speed+'× '+(LANG==='zh'?'速（演示加速）':'speed (demo)');};
-  document.getElementById('navRestart').onclick=()=>{nav.dist=0;nav.paused=false;nav.lastSpoken=-1;tickNav();};
+  document.getElementById('navRestart').onclick=()=>{stopSpeaking();nav.dist=0;nav.paused=false;nav.lastSpoken=-1;nav.arrived=false;
+    if(!nav.timer)nav.timer=setInterval(tickNav,120);tickNav();};
   tickNav();
   nav.timer=setInterval(tickNav,120);
   if(voiceOn){stopSpeaking();speak(VT('开始模拟导航','Starting simulated navigation',nav.voiceLang),nav.voiceLang,true);}
@@ -932,15 +956,20 @@ function tickNav(){
   document.getElementById('navTip').textContent=T('沿线','Along the way')+'：'+sc;
   /* voice: speak at ~every 220m and at arrival, once per step; text follows VOICE language */
   const VL=nav.voiceLang||'zh-CN';
+  const arrived=pct>=.995;
   const step=Math.floor(nav.dist/220);
-  if(voiceOn&&step!==nav.lastSpoken){nav.lastSpoken=step;
+  if(arrived){
+    /* End of demo: drop every queued utterance, then speak the arrival line alone.
+       Without this the queue keeps reading stale "keep riding" lines after arrival. */
+    stopSpeaking();
+    if(voiceOn)speak(VT('已到达终点，本次导航演示结束。','You have arrived. Navigation demo complete.',VL),VL,true);
+  }else if(voiceOn&&step!==nav.lastSpoken){nav.lastSpoken=step;
     let utter;
-    if(pct>=.995)utter=VT('已到达终点，本次导航演示结束。','You have arrived. Navigation demo complete.',VL);
-    else if(nav.dist<120)utter=VT('出发，沿路线前行。','Set off and follow the route.',VL);
+    if(nav.dist<120)utter=VT('出发，沿路线前行。','Set off and follow the route.',VL);
     else utter=VT('继续骑行，朝','Keep riding toward ',VL)+dirName(deg,VL)+VT('方向，剩余约',', about ',VL)+Math.round((nav.total-nav.dist)/1000*10)/10+VT('公里。',' km left.',VL);
     speak(utter,VL);
   }
-  if(pct>=.995){clearInterval(nav.timer);nav.timer=null;}
+  if(arrived){clearInterval(nav.timer);nav.timer=null;nav.arrived=true;}
 }
 function stopNav(){if(nav.timer)clearInterval(nav.timer);nav.timer=null;
   document.getElementById('navOverlay').classList.add('navhide');}
@@ -1033,12 +1062,12 @@ function renderShell(){
     [1,T('条实骑验证','rider-verified')],[4,T('季动态推荐','seasonal rankings')]
   ].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   document.getElementById('dataNote').innerHTML='<b>'+T('数据说明','Data note')+'</b>：'+
-    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，坐标为 GCJ-02。顺黄路照片由 Yolanda 实骑时拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。',
-      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, in GCJ-02 coordinates. The Shunhuang Road photos were taken on an actual ride by Yolanda (Photo by Yolanda); other scenery illustrations are procedurally generated, not real photos. Only one route is rider-verified; check a map before riding.');
+    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 实骑时拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。仅 1 条经真人实骑验证，出发前请在地图确认通行。',
+      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw coordinates in WGS-84 and converted to GCJ-02 when drawn on Gaode maps. The Shunhuang Road photos were taken on an actual ride by Yolanda (Photo by Yolanda); other scenery illustrations are procedurally generated, not real photos. Only one route is rider-verified; check a map before riding.');
   document.getElementById('techTitle').textContent=T('技术说明（答辩可用）','Technical notes (for the interview)');
   document.getElementById('techBody').textContent=T(
-    '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02，与路线坐标同系），红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。',
-    'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, verified, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02, matching our coordinates); the marker moves along the real track. Voice uses the browser Web Speech API in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference, not taken by the rider). Feedback and model weights are stored locally in the browser.');
+    '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实骑验证、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。导航用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐，红点沿真实轨迹插值移动，语音用浏览器 Web Speech API 中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考，非本人拍摄）。反馈与模型权重存于浏览器本地，演示用。',
+    'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, verified, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02); the raw WGS-84 route coordinates are converted on the fly to align, and the marker moves along the real track. Voice uses the browser Web Speech API in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference, not taken by the rider). Feedback and model weights are stored locally in the browser.');
   document.querySelectorAll('.seasonbtn').forEach((b,i)=>b.textContent=sname(['spring','summer','autumn','winter'][i]));
 }
 function setSeason(s){state.season=s;
