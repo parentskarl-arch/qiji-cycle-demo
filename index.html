@@ -223,6 +223,16 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .cover-lang{position:absolute;top:18px;right:18px;z-index:3;border:1px solid rgba(255,255,255,.4);
   background:rgba(8,30,23,.45);color:#fff;border-radius:8px;padding:7px 13px;font-size:12px;cursor:pointer}
 .navnote{position:absolute;top:12px;left:16px;font-size:11px;color:#9fc4b6;background:rgba(16,37,31,.7);padding:4px 8px;border-radius:5px}
+/* spoken-word subtitle card: shows the current narration so the demo reads even muted */
+.navigator-caption{position:absolute;left:16px;right:16px;bottom:16px;max-width:640px;margin:0 auto;
+  background:rgba(16,37,31,.9);border:1px solid rgba(127,217,182,.35);border-radius:12px;
+  padding:12px 16px;box-shadow:0 8px 26px rgba(0,0,0,.32);backdrop-filter:blur(4px);z-index:620}
+.navigator-caption .cap-tag{display:inline-block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+  color:#7fd9b6;border:1px solid rgba(127,217,182,.5);border-radius:99px;padding:2px 9px;margin-bottom:8px}
+.navigator-caption .cap-text{font-size:15px;line-height:1.55;color:#f2faf6}
+.navigator-caption .cap-sub{font-size:11px;color:#9fc4b6;margin-top:6px}
+@keyframes capIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.navigator-caption.show{animation:capIn .35s ease-out}
 .navbot{padding:16px 24px 22px;border-top:1px solid rgba(255,255,255,.12)}
 .navstats{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:10px;flex-wrap:wrap}
 .navstats b{font-size:18px;color:#7fd9b6}
@@ -985,7 +995,7 @@ function wgs84ToGcj02(lat,lon){
   dlon=dlon*180/(GCJ_A/sq*Math.cos(rad)*GCJ_PI);
   return [lat+dlat,lon+dlon];
 }
-let nav={timer:null,route:null,dist:0,total:1,speed:1,paused:false};
+let nav={timer:null,route:null,dist:0,total:1,speed:1,paused:false,cues:[],cueIdx:0};
 function navCum(pts){
   const cum=[0];for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i];
@@ -1005,6 +1015,74 @@ function dirName(deg,lang){const zh=['北','东北','东','东南','南','西南
   const L=lang||'zh-CN';const a=(L.toLowerCase().startsWith('zh')?zh:en)[Math.round(deg/45)%8];return a;}
 /* text chosen by VOICE language (not UI language) so the spoken text matches the voice */
 function VT(zh,en,lang){return (lang||'zh-CN').toLowerCase().startsWith('zh')?zh:en;}
+
+/* ============ narration script (multi-point, bilingual) ============
+   Build a cue sheet along the real track: start / scenery / climb / milestones /
+   season / rider story / sprint / arrival. Each cue is {p, tag, zh, en} where p is
+   the trigger fraction 0..1. This replaces the old "repeat km-left every 220 m". */
+const SCENE_NARR={
+  river:{zh:'沿河这一段最舒服，水面开阔，风也凉。',en:'This stretch runs alongside the water — open views and a cool breeze.'},
+  lake:{zh:'湖面就在旁边，视野一下子打开了。',en:'The lake opens up right beside you — the view widens here.'},
+  forest:{zh:'钻进林荫道，夏天的树荫会特别舒服。',en:'You are under the tree canopy now — lovely shade in summer.'},
+  mountain:{zh:'前面开始有明显的坡，稳住节奏，别一口气冲。',en:'A real climb begins here — keep a steady pace, do not sprint it.'},
+  field:{zh:'两边是开阔的田野，春天和秋天最出片。',en:'Open fields on both sides — at their best in spring and autumn.'},
+  heritage:{zh:'这一带能看到古建筑，放慢一点慢慢看。',en:'There are old buildings around here — slow down and take them in.'},
+  park:{zh:'进入公园绿道，路面平、人多，注意礼让。',en:'A park greenway now — smooth surface and more people, so yield gently.'}
+};
+function buildNarration(r,total){
+  const km=(r.distanceKm||total/1000), scn=r.scenery||[], s=r.season||{};
+  const gain=r.cumulativeGain||0, season=s.best||'summer';
+  const cues=[];
+  const push=(p,tag,zh,en)=>{if(p>=0&&p<1)cues.push({p,tag,zh,en});};
+  /* 0% —开场 */
+  const leadZh=(r.intro&&r.intro.lead)?r.intro.lead.split('。')[0]:('出发，沿'+r.name+'骑行。');
+  push(0,'START',leadZh,
+    'Starting the ride on '+nameForVoice(r)+'. '+km+' kilometres, '+VE_DIFF(r)+' difficulty.');
+  /* 景观解说：分散在 12% / 40% / 70% 三个点，轮流讲沿线景观 */
+  if(scn.length){
+    const slots=[.12,.40,.70];
+    scn.slice(0,3).forEach((sc,i)=>{
+      const n=SCENE_NARR[sc]||{zh:'沿线是'+scOf(sc)+'景观。',en:'The route passes through '+SC_EN[sc]+'.'};
+      push(slots[i],'SCENERY',n.zh,n.en);
+    });
+  }
+  /* 坡度提示：有明显爬升时在 30% 提醒 */
+  if(gain>=40){
+    push(.30,'CLIMB',
+      '接下来有一段累计约 '+Math.round(gain)+' 米的爬升，保持匀速，心率别上去太快。',
+      'Ahead is a climb of about '+Math.round(gain)+' metres in total — hold a steady pace and keep your heart rate down.');
+  }
+  /* 实骑故事：仅顺黄路 */
+  if(r.id==='shunhuang-verified'){
+    push(.55,'RIDER STORY',
+      '这条线骑友真正骑过：单程约 6.9 公里，几乎全平路，往返大概 12.8 公里。',
+      'Actually ridden and recorded — about 6.9 km one way, almost flat, roughly 12.8 km return.');
+  }
+  /* 四季提示：在 66% */
+  const seasonZh={spring:'春天',summer:'夏天',autumn:'秋天',winter:'冬天'}[season]||season;
+  const seasonEn={spring:'spring',summer:'summer',autumn:'autumn',winter:'winter'}[season]||season;
+  const curS=(s.best?seasonZh:'四季');
+  push(.66,'SEASON',
+    '这条线最佳季节是'+seasonZh+'。现在正是感受它的时候，出发前记得看天气。',
+    'The best season for this route is '+seasonEn+'. It is a good time to go — check the weather before you set off.');
+  /* 里程碑 25 / 50 / 75 */
+  push(.25,'MILESTONE','已经骑了四分之一，节奏不错，继续。','A quarter of the way in — nice pace, keep going.');
+  push(.50,'HALFWAY','到一半了。喝口水，看看四周的风景。','Halfway there. Take a sip of water and look around.');
+  push(.75,'PUSH','最后四分之一，前面就是终点，稳住。','Last quarter — the finish is in sight, stay steady.');
+  /* 冲刺 + 到达 */
+  push(.90,'FINISH','快到了，收一收速度，准备到终点。','Almost there — ease off and get ready to stop.');
+  /* 到达由 tickNav 单独处理（stopSpeaking + instant），不进队列 */
+  cues.sort((a,b)=>a.p-b.p);
+  return cues;
+}
+/* English name / difficulty helpers that never depend on UI language */
+function nameForVoice(r){
+  const parts=String(r.name||'').split('·');
+  if(parts.length>=2)return (AREA_EN[r.area]||r.area)+' · '+tagOfEn(r.tag);
+  return r.name;
+}
+function tagOfEn(tag){return TAG_EN[tag]||tag;}
+function VE_DIFF(r){return DIFF_EN[r.difficulty4]||'easy';}
 /* Leaflet real map with Gaode (GCJ-02) tiles; route data is WGS-84, convert at draw time */
 let navMap=null,navLayers={};
 function initNavMap(r){
@@ -1095,13 +1173,16 @@ function navSvg(r,cur){
 }
 function startNav(r){
   const ov=document.getElementById('navOverlay');ov.classList.remove('navhide');
-  const cum=navCum(r.polyline);nav={timer:null,route:r,dist:0,total:cum[cum.length-1],speed:1,paused:false,cum:cum,lastSpoken:-1};
+  const cum=navCum(r.polyline);nav={timer:null,route:r,dist:0,total:cum[cum.length-1],speed:1,paused:false,cum:cum,
+    cues:buildNarration(r,cum[cum.length-1]),cueIdx:0};
   state.navFollow=true;_navLastPan=0;_navPanning=false;_navSmoothDeg=null;
   ov.innerHTML=`<div class="navtop">
       <div class="navnext"><span class="navarrow">➤</span><span id="navDir">${T('准备出发','Ready to go')}</span></div>
       <div class="navsub" id="navSub">${esc(nameOf(r))} · ${T('模拟导航，非实时 GPS','Simulated navigation — not real-time GPS')}</div>
     </div>
-    <div class="navmid"><div class="navnote">${T('按真实轨迹插值 · 点击暂停可停下观察','Interpolated from the real track · pause to inspect')}</div><div id="navMap"></div></div>
+    <div class="navmid"><div class="navnote">${T('按真实轨迹插值 · 点击暂停可停下观察','Interpolated from the real track · pause to inspect')}</div><div id="navMap"></div>
+      <div class="navigator-caption" id="navCaption"><span class="cap-tag" id="capTag"></span><div class="cap-text" id="capText"></div><div class="cap-sub" id="capSub"></div></div>
+    </div>
     <div class="navbot">
       <div class="navstats"><span>${T('已骑','Ridden')} <b id="navDone">0.00</b> km</span>
         <span>${T('剩余','Left')} <b id="navLeft">${r.distanceKm}</b> km</span>
@@ -1129,13 +1210,41 @@ function startNav(r){
     document.getElementById('navPause').textContent=nav.paused?(LANG==='zh'?'▶ 继续':'▶ Resume'):(LANG==='zh'?'⏸ 暂停':'⏸ Pause');};
   document.getElementById('navSpeed').onclick=()=>{nav.speed=nav.speed===1?4:nav.speed===4?10:1;
     document.getElementById('navSpeed').textContent='⏩ '+nav.speed+'× '+(LANG==='zh'?'速（演示加速）':'speed (demo)');};
-  document.getElementById('navRestart').onclick=()=>{stopSpeaking();nav.dist=0;nav.paused=false;nav.lastSpoken=-1;nav.arrived=false;_navSmoothDeg=null;_navLastPan=0;_navPanning=false;
+  document.getElementById('navRestart').onclick=()=>{stopSpeaking();nav.dist=0;nav.paused=false;nav.arrived=false;nav.cueIdx=0;_navSmoothDeg=null;_navLastPan=0;_navPanning=false;
+    const cap=document.getElementById('navCaption');if(cap){cap.classList.remove('show');document.getElementById('capText').textContent='';}
+    const rb=document.getElementById('navBar');if(rb)rb.style.width='0%';
     if(navMap&&navLayers.dot){try{navMap.setView(wgs84ToGcj02(r.polyline[0].latitude,r.polyline[0].longitude),navMap.getZoom(),{animate:false});}catch(e){}}
     if(!nav.timer)nav.timer=setInterval(tickNav,60);tickNav();};
   _navSmoothDeg=null;
-  tickNav();
+  stopSpeaking();
+  tickNav();  /* fires cue 0 (start) — the opening line, no duplicate announcement */
   nav.timer=setInterval(tickNav,60);
-  if(voiceOn){stopSpeaking();speak(VT('开始模拟导航','Starting simulated navigation',curVoiceLang),curVoiceLang,true);}
+}
+/* cue labels for the top strip and subtitle tag (UI-language, independent of voice) */
+const TAG_LABEL={START:['出发','Start'],SCENERY:['沿线景观','Scenery'],CLIMB:['爬坡提醒','Climb'],
+  'RIDER STORY':['实骑故事','Rider story'],SEASON:['最佳季节','Best season'],MILESTONE:['四分之一','Quarter way'],
+  HALFWAY:['半程','Halfway'],PUSH:['最后冲刺','Final push'],FINISH:['接近终点','Almost there'],ARRIVE:['已到达','Arrived']};
+function tagLabel(tag){const e=TAG_LABEL[tag]||[tag,tag];return LANG==='en'?e[1]:e[0];}
+/* voice colour: vary rate/pitch by narration type so the audio is not one flat monotone */
+const CUE_STYLE={
+  START:      {rate:.96,pitch:1.02},
+  SCENERY:    {rate:.98,pitch:1.06},
+  CLIMB:      {rate:1.04,pitch:.94},
+  'RIDER STORY':{rate:.95,pitch:1.00},
+  SEASON:     {rate:.98,pitch:1.03},
+  MILESTONE:  {rate:1.06,pitch:1.10},
+  HALFWAY:    {rate:1.05,pitch:1.08},
+  PUSH:       {rate:1.08,pitch:1.12},
+  FINISH:     {rate:1.02,pitch:1.06},
+  ARRIVE:     {rate:.94,pitch:1.00}
+};
+function showCaption(cue,VL,dist,total){
+  const cap=document.getElementById('navCaption');if(!cap)return;
+  const t=document.getElementById('capTag'),x=document.getElementById('capText'),s=document.getElementById('capSub');
+  if(t)t.textContent=tagLabel(cue.tag);
+  if(x)x.textContent=VT(cue.zh,cue.en,VL);
+  if(s)s.textContent=(LANG==='en'?'Ridden ':'已骑 ')+(dist/1000).toFixed(2)+' km  ·  '+((total-dist)/1000).toFixed(2)+(LANG==='en'?' km left':' km 剩余');
+  cap.classList.remove('show');void cap.offsetWidth;cap.classList.add('show');
 }
 function tickNav(){
   if(!nav.route||nav.paused)return;
@@ -1150,29 +1259,34 @@ function tickNav(){
   document.getElementById('navBar').style.width=(pct*100).toFixed(1)+'%';
   document.getElementById('navDone').textContent=(nav.dist/1000).toFixed(2);
   document.getElementById('navLeft').textContent=((nav.total-nav.dist)/1000).toFixed(2);
-  let msg;
-  if(pct>=.995)msg=T('已到达终点 · 演示结束','Arrived at the destination · end of demo');
-  else if(nav.dist<120)msg=T('沿路线出发，注意路况','Set off along the route, watch the surface');
-  else msg=T('沿路向前，朝'+dirName(deg)+'方向继续','Continue '+dirName(deg));
-  document.getElementById('navDir').textContent=msg;
-  const sc=(nav.route.scenery||[]).map(scOf).join('·')||T('开阔路景','open scenery');
-  document.getElementById('navTip').textContent=T('沿线','Along the way')+'：'+sc;
-  /* voice: speak at ~every 220m and at arrival, once per step; text follows VOICE language */
   const VL=curVoiceLang||'zh-CN';
   const arrived=pct>=.995;
-  const step=Math.floor(nav.dist/220);
-  if(arrived){
-    /* End of demo: drop every queued utterance, then speak the arrival line alone.
-       Without this the queue keeps reading stale "keep riding" lines after arrival. */
-    stopSpeaking();
-    if(voiceOn)speak(VT('已到达终点，本次导航演示结束。','You have arrived. Navigation demo complete.',VL),VL,true);
-  }else if(voiceOn&&step!==nav.lastSpoken){nav.lastSpoken=step;
-    let utter;
-    if(nav.dist<120)utter=VT('出发，沿路线前行。','Set off and follow the route.',VL);
-    else utter=VT('继续骑行，朝','Keep riding toward ',VL)+dirName(deg,VL)+VT('方向，剩余约',', about ',VL)+Math.round((nav.total-nav.dist)/1000*10)/10+VT('公里。',' km left.',VL);
-    speak(utter,VL);
+  /* narration: fire each cue exactly once as progress crosses its trigger point */
+  const cues=nav.cues||[];
+  while(nav.cueIdx<cues.length&&pct>=cues[nav.cueIdx].p){
+    const cue=cues[nav.cueIdx++];
+    showCaption(cue,VL,nav.dist,nav.total);
+    if(voiceOn)speak(VT(cue.zh,cue.en,VL),VL,false,CUE_STYLE[cue.tag]);
   }
-  if(arrived){clearInterval(nav.timer);nav.timer=null;nav.arrived=true;}
+  /* top strip follows direction + the latest narration topic, instead of repeating km-left */
+  const curTag=(nav.cueIdx>0&&cues[nav.cueIdx-1])?tagLabel(cues[nav.cueIdx-1].tag):tagLabel('START');
+  document.getElementById('navDir').textContent=dirName(deg,LANG==='en'?'en-US':'zh-CN')+' · '+curTag;
+  const sc=(nav.route.scenery||[]).map(scOf).join('·')||T('开阔路景','open scenery');
+  document.getElementById('navTip').textContent=T('沿线','Along the way')+'：'+sc;
+  if(arrived){
+    /* End of demo: drop every queued utterance, then speak the arrival line alone. */
+    stopSpeaking();
+    const arriveCue={tag:'ARRIVE',zh:'已到达终点，本次导航演示结束。',en:'You have arrived. Navigation demo complete.'};
+    showCaption(arriveCue,VL,nav.dist,nav.total);
+    const cs=document.getElementById('capSub');
+    if(cs)cs.textContent=LANG==='en'?((nav.total/1000).toFixed(2)+' km  ·  Route complete'):((nav.total/1000).toFixed(2)+' km  ·  全程完成');
+    document.getElementById('navDone').textContent=(nav.total/1000).toFixed(2);
+    document.getElementById('navLeft').textContent='0.00';
+    document.getElementById('navBar').style.width='100%';
+    if(voiceOn)speak(VT(arriveCue.zh,arriveCue.en,VL),VL,true,CUE_STYLE.ARRIVE);
+    document.getElementById('navDir').textContent=T('已到达终点','Arrived at destination');
+    clearInterval(nav.timer);nav.timer=null;nav.arrived=true;
+  }
 }
 function stopNav(){if(nav.timer)clearInterval(nav.timer);nav.timer=null;
   document.getElementById('navOverlay').classList.add('navhide');}
@@ -1207,8 +1321,10 @@ function _pumpSpeak(){
   const item=_speakQueue.shift();
   try{
     const u=new SpeechSynthesisUtterance(item.text);
-    u.lang=item.lang||'zh-CN';u.rate=(item.lang||'').toLowerCase().startsWith('en')?0.98:1.0;
-    u.pitch=1;u.volume=1;
+    const st=item.style||{};
+    const baseRate=(item.lang||'').toLowerCase().startsWith('en')?0.98:1.0;
+    u.lang=item.lang||'zh-CN';u.rate=st.rate||baseRate;
+    u.pitch=st.pitch||1;u.volume=st.volume||1;
     const v=pickVoice(u.lang);if(v)u.voice=v;
     u.onend=()=>{_speaking=false;_pumpSpeak();};
     u.onerror=()=>{_speaking=false;_pumpSpeak();};
@@ -1223,12 +1339,12 @@ function _pumpSpeak(){
     },9000);
   }catch(e){_speaking=false;_pumpSpeak();}
 }
-function speak(text,lang,instant){
+function speak(text,lang,instant,style){
   if(!voiceOn||!text)return;
   try{
     if(!('speechSynthesis' in window))return;
     if(instant){window.speechSynthesis.cancel();_speakQueue=[];_speaking=false;if(_keepAlive){clearInterval(_keepAlive);_keepAlive=null;}}
-    _speakQueue.push({text:text,lang:lang||'zh-CN'});
+    _speakQueue.push({text:text,lang:lang||'zh-CN',style:style||null});
     _pumpSpeak();
   }catch(e){}
 }
@@ -1258,10 +1374,11 @@ function speakIntroText(r){
   const sc=(r.scenery||[]).map(x=>SC_EN[x]).filter(Boolean).join(', ')||'open scenery';
   const diff=DIFF_EN[r.difficulty4]||'an easy';
   if(r.id==='shunhuang-verified'){
-    return 'Shunhuang Old Road, a riverside route that was actually ridden. Twelve point eight kilometres one way, almost completely flat, '
-      +'following the Wenyu River system eastwards. Surface: almost entirely flat, good for leisure riding. '
+    return 'Shunhuang Old Road, a riverside route that was actually ridden and recorded. Six point nine kilometres one way, almost completely flat, '
+      +'following the Wenyu River system eastwards — about twelve point eight kilometres for the full return ride. '
+      +'Surface: almost entirely flat, good for leisure riding and commuting. '
       +'Scenery: the Wenyu, Qing and Longdao rivers run alongside. Best for beginners and easy scenic rides. '
-      +'Tip: spring through autumn is best; in winter the riverside scenery is much less impressive.';
+      +'Tip: summer is loveliest here, with shady trees and a cool river breeze; in winter the riverside scenery is much less impressive.';
   }
   return 'A '+r.distanceKm+' kilometre route near '+area+', generated from real OpenStreetMap road data, rated '+diff+' difficulty. '
     +'Landscape: '+sc+'. Confirm current conditions on a map before riding.';
@@ -1352,7 +1469,11 @@ renderShell();renderChips();setSeason(state.season);
   const p=new URLSearchParams(h);
   /* any demo deep link skips the cover so #route / #nav links land directly on content */
   if(p.get('lang')||p.get('view')||p.get('route')||p.get('nav'))enterApp();
-  if(p.get('lang')==='en'){LANG='en';document.documentElement.lang='en';renderShell();renderChips();renderHighlight();renderList();}
+  if(p.get('lang')==='en'){LANG='en';document.documentElement.lang='en';
+    /* deep-linked UI language must also drive the voice, regardless of param order */
+    curVoiceLang='en-US';
+    if(nav.route){nav.voiceLang=curVoiceLang;const lb=document.getElementById('navLang');if(lb)lb.textContent='EN';}
+    renderShell();renderChips();renderHighlight();renderList();}
   if(p.get('view')==='map')setView('map');
   const rid=p.get('route');
   if(rid&&ROUTES.some(r=>r.id===rid)){openDetail(rid);if(p.get('nav')==='1')startNav(ROUTES.find(r=>r.id===rid));}
