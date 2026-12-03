@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>骑迹 · 会看季节的骑行伴侣 / Qiji · Seasonal Cycling Companion</title>
+<meta name="description" content="骑迹 Qiji — 一个会看季节的骑行路线伴侣。基于真实 OpenStreetMap 路网与 SRTM 高程，覆盖北京、上海、中国香港三座城市。">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f4f7f5; --card:#fff; --ink:#17302a; --muted:#6a7c76; --line:#e3ebe7;
+  --green:#1d9e75; --green-d:#0f6e56; --green-l:#e1f5ee; --amber:#ba7517;
+  --amber-l:#faeeda; --blue:#2b7fa8; --shadow:0 6px 24px rgba(20,60,45,.08);
+}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
+a{text-decoration:none;color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+
+/* ===== top nav ===== */
+.topnav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;
+  justify-content:space-between;padding:13px 26px;background:rgba(255,255,255,.88);
+  backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.3px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--green-l)}
+.navright{display:flex;align-items:center;gap:10px}
+.langbtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;
+  font-size:12px;color:var(--green-d);cursor:pointer;font-weight:700}
+.langbtn:hover{border-color:var(--green)}
+.navcta{border:none;background:var(--green);color:#fff;border-radius:8px;padding:8px 16px;
+  font-size:12px;font-weight:700;cursor:pointer}
+.navcta:hover{background:var(--green-d)}
+
+/* ===== hero ===== */
+.hero{position:relative;min-height:88vh;display:flex;align-items:center;justify-content:center;
+  text-align:center;color:#fff;overflow:hidden;margin-top:56px}
+.hero-bg{position:absolute;inset:0;background:url('photos/bj/shunhuang_kid_01_poplar.jpg') center 42%/cover no-repeat;
+  filter:brightness(.6) saturate(.92);transform:scale(1.05)}
+.hero-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,30,23,.5) 0%,rgba(8,30,23,.18) 42%,rgba(8,30,23,.9) 100%)}
+.hero-inner{position:relative;z-index:2;padding:40px 20px;max-width:820px}
+.kicker{font-size:12px;letter-spacing:4px;text-transform:uppercase;color:#9fe3c6;font-weight:700;margin-bottom:20px}
+.hero h1{font-size:clamp(52px,11vw,96px);font-weight:800;letter-spacing:-4px;line-height:1.02;
+  text-shadow:0 6px 30px rgba(0,0,0,.45)}
+.hero h1 em{font-style:normal;color:#5ee0aa}
+.hero-en{font-size:clamp(14px,2.8vw,20px);letter-spacing:3px;color:#cfeadd;margin-top:14px;font-weight:500}
+.hero-tag{font-size:clamp(14px,2.4vw,17px);line-height:1.9;color:#e7f3ed;margin:26px auto 0;
+  max-width:640px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+.hero-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.btn-main{border:none;border-radius:999px;padding:15px 40px;font-size:15px;font-weight:800;
+  color:#0d241d;background:#5ee0aa;cursor:pointer;box-shadow:0 8px 30px rgba(94,224,170,.35)}
+.btn-main:hover{background:#8af0c5;transform:translateY(-2px)}
+.btn-ghost{border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:15px 30px;
+  font-size:15px;font-weight:700;color:#fff;background:rgba(8,30,23,.3);cursor:pointer}
+.btn-ghost:hover{background:rgba(8,30,23,.55)}
+.hero-stats{display:flex;gap:30px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+.hero-stats div{font-size:11px;color:#bcd9cd;letter-spacing:.05em}
+.hero-stats b{display:block;font-size:24px;color:#fff;line-height:1.15}
+.credit{position:absolute;bottom:14px;right:20px;z-index:2;font-size:10px;color:rgba(255,255,255,.6)}
+
+/* ===== sections ===== */
+section{padding:76px 0}
+.sec-head{text-align:center;margin-bottom:42px}
+.sec-head .eyebrow{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--green);
+  font-weight:800;margin-bottom:10px}
+.sec-head h2{font-size:clamp(26px,4vw,36px);letter-spacing:-1px;font-weight:800}
+.sec-head p{color:var(--muted);font-size:14px;margin-top:10px;max-width:660px;margin-left:auto;margin-right:auto}
+
+/* data strip */
+.databar{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-top:-38px;position:relative;z-index:5}
+.datacard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow)}
+.datacard b{font-size:30px;color:var(--green-d);line-height:1;letter-spacing:-1px}
+.datacard span{font-size:12px;color:var(--muted);display:block;margin-top:7px}
+
+/* city cards */
+.cities{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.city{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);
+  transition:transform .2s,box-shadow .2s}
+.city:hover{transform:translateY(-4px);box-shadow:0 14px 36px rgba(20,60,45,.14)}
+.city-art{height:132px;background-size:cover;background-position:center;position:relative}
+.city-art::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(8,30,23,.35))}
+.city-tag{position:absolute;bottom:10px;left:14px;z-index:2;color:#fff;font-size:11px;font-weight:700;
+  letter-spacing:.06em;background:rgba(8,30,23,.5);padding:3px 10px;border-radius:99px}
+.city-body{padding:18px 20px 22px}
+.city-body h3{font-size:20px;font-weight:800;letter-spacing:-.4px;display:flex;align-items:center;gap:8px}
+.city-body h3 .pin{width:9px;height:9px;border-radius:50%}
+.city-body p{font-size:13px;color:var(--muted);margin-top:8px;min-height:60px}
+.city-meta{display:flex;gap:14px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.city-meta div{font-size:11px;color:var(--muted)}
+.city-meta b{font-size:16px;color:var(--ink);display:block}
+
+/* features */
+.features{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
+.feature{padding:6px 4px}
+.ficon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:21px;margin-bottom:14px}
+.feature h4{font-size:16px;font-weight:800}
+.feature p{font-size:13px;color:var(--muted);margin-top:8px}
+
+/* story / how */
+.how{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
+.how-art{border-radius:18px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line)}
+.how-art img{width:100%;display:block}
+.steps{counter-reset:step}
+.step{display:flex;gap:14px;margin-bottom:20px}
+.step .n{flex:0 0 30px;height:30px;border-radius:50%;background:var(--green-l);color:var(--green-d);
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.step h4{font-size:15px;font-weight:800}
+.step p{font-size:13px;color:var(--muted);margin-top:3px}
+
+/* final cta */
+.final{text-align:center;background:linear-gradient(135deg,#0f6e56,#1d9e75);color:#fff;
+  border-radius:20px;padding:52px 24px;margin:0 22px 70px}
+.final h2{font-size:clamp(25px,4vw,36px);letter-spacing:-1px}
+.final p{color:#d6f0e5;margin-top:10px;font-size:14px;max-width:600px;margin-left:auto;margin-right:auto}
+.final .btn-main{margin-top:26px;background:#fff;color:var(--green-d)}
+.final .btn-main:hover{background:#e1f5ee}
+
+footer{text-align:center;padding:0 22px 40px;color:var(--muted);font-size:12px}
+footer .line{margin-top:6px}
+
+@media(max-width:820px){.how{grid-template-columns:1fr;gap:26px}.hero{min-height:78vh}}
+@media(max-width:560px){.navcta{display:none}.hero-stats{gap:18px}.databar{margin-top:-24px}}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a class="brand" href="#top"><span class="dot"></span><span data-i18n="brand">骑迹 · Qiji</span></a>
+  <div class="navright">
+    <button class="langbtn" id="langBtn" onclick="toggleLang()">EN / 英文</button>
+    <a class="navcta" href="index.html" data-i18n="navCta">进入演示</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="hero-bg"></div><div class="hero-veil"></div>
+  <div class="hero-inner">
+    <div class="kicker" data-i18n="kicker">AI 与生活 · 中学生科技创新作品</div>
+    <h1 data-i18n="heroTitle">骑迹 <em>·</em></h1>
+    <div class="hero-en" data-i18n="heroEn">QIJI · SEASONAL CYCLING COMPANION</div>
+    <p class="hero-tag" data-i18n="heroTag">同一条路，不同季节，推荐不一样。<br>真实骑友的反馈，会让推荐变得更好。</p>
+    <div class="hero-btns">
+      <a class="btn-main" href="index.html" data-i18n="startExplore">开始探索 →</a>
+      <a class="btn-ghost" href="#cities" data-i18n="seeCities">看看三座城市</a>
+    </div>
+    <div class="hero-stats">
+      <div><b>3</b><span data-i18n="sCities">座城市</span></div>
+      <div><b>41</b><span data-i18n="sRoutes">条精选路线</span></div>
+      <div><b>440+</b><span data-i18n="sCandidates">条候选数据</span></div>
+      <div><b>222</b><span data-i18n="sVoice">段双语语音</span></div>
+    </div>
+  </div>
+  <div class="credit">Photo by Yolanda</div>
+</header>
+
+<div class="wrap">
+  <div class="databar">
+    <div class="datacard"><b>3</b><span data-i18n="d1">北京 · 上海 · 中国香港</span></div>
+    <div class="datacard"><b>41</b><span data-i18n="d2">精选路线，中英双语讲解</span></div>
+    <div class="datacard"><b>4</b><span data-i18n="d3">季动态评分，冬天不推荐河景</span></div>
+    <div class="datacard"><b>1</b><span data-i18n="d4">条实地核验路线（顺黄旧路）</span></div>
+  </div>
+</div>
+
+<section id="cities">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow" data-i18n="citiesEye">THREE CITIES</div>
+      <h2 data-i18n="citiesTitle">从北京出发，去更多城市</h2>
+      <p data-i18n="citiesDesc">每条路线都来自真实 OpenStreetMap 路网，经过随机环线生成、景观标注、高程采样和季节评分，不是手工编出来的。</p>
+    </div>
+    <div class="cities">
+      <article class="city">
+        <div class="city-art" style="background-image:url('photos/bj/riverside_path_34693313.jpg')"><span class="city-tag" data-i18n="cityTag1">首发城市</span></div>
+        <div class="city-body">
+          <h3><span class="pin" style="background:#1d9e75"></span><span data-i18n="city1">北京</span></h3>
+          <p data-i18n="city1desc">昌平十三陵、温榆河水系、海淀山后。顺黄旧路是唯一一条实地核验的河景平路，夏天树荫河风最好，冬天落叶后打折。</p>
+          <div class="city-meta"><div><b>21</b><span data-i18n="routes">精选路线</span></div><div><b>200</b><span data-i18n="candidates">候选数据</span></div></div>
+        </div>
+      </article>
+      <article class="city">
+        <div class="city-art" style="background-image:url('photos/bj/blue_mountains_6940677.jpg')"><span class="city-tag" data-i18n="cityTag2">第二城市</span></div>
+        <div class="city-body">
+          <h3><span class="pin" style="background:#2b7fa8"></span><span data-i18n="city2">上海</span></h3>
+          <p data-i18n="city2desc">浦东滨江、苏州河、世纪公园、佘山与淀山湖。水系与公园穿城而过，适合轻松的城市漫游与通勤稳骑。</p>
+          <div class="city-meta"><div><b>10</b><span data-i18n="routes">精选路线</span></div><div><b>120</b><span data-i18n="candidates">候选数据</span></div></div>
+        </div>
+      </article>
+      <article class="city">
+        <div class="city-art" style="background-image:url('photos/bj/green_hills_10578529.jpg')"><span class="city-tag" data-i18n="cityTag3">第三城市</span></div>
+        <div class="city-body">
+          <h3><span class="pin" style="background:#ba7517"></span><span data-i18n="city3">中国香港</span></h3>
+          <p data-i18n="city3desc">西贡、大屿山、沙田、屯门与元朗。山地与海岸交织，森林、河流与山景是这里的主角，难度普遍高于平原城市。</p>
+          <div class="city-meta"><div><b>10</b><span data-i18n="routes">精选路线</span></div><div><b>120</b><span data-i18n="candidates">候选数据</span></div></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow" data-i18n="featEye">WHAT IT DOES</div>
+      <h2 data-i18n="featTitle">它不只是地图</h2>
+    </div>
+    <div class="fgrid">
+      <div class="feature">
+        <div class="ficon" style="background:#e1f5ee;color:#0f6e56">◎</div>
+        <h4 data-i18n="f1t">会看季节</h4>
+        <p data-i18n="f1d">同一条河景路，夏天 5 星、冬天 1 星。景观契合、体感、难度、核验与丰富度共同决定四季评分。</p>
+      </div>
+      <div class="feature">
+        <div class="ficon" style="background:#e1f5ee;color:#0f6e56">◈</div>
+        <h4 data-i18n="f2t">会学习</h4>
+        <p data-i18n="f2d">7 维特征加权推荐，认证骑友权重更高、证据加权、180 天衰减。提交反馈后模型重新学习并实时重排。</p>
+      </div>
+      <div class="feature">
+        <div class="ficon" style="background:#faeeda;color:#ba7517">◐</div>
+        <h4 data-i18n="f3t">中英双语</h4>
+        <p data-i18n="f3d">每条路线都有中英文介绍与预生成的自然语音导航解说，刚到北京的外国同学也能直接看懂、听懂。</p>
+      </div>
+      <div class="feature">
+        <div class="ficon" style="background:#e8f1f7;color:#2b7fa8">⌁</div>
+        <h4 data-i18n="f4t">真实可核</h4>
+        <p data-i18n="f4d">原始路网 WGS-84、绘制到高德地图转 GCJ-02；顺黄旧路有实地骑行轨迹与照片，发现算法误判后新增了水系标签。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap how">
+    <div class="how-art"><img src="photos/bj/shunhuang_kid_02_maple.jpg" alt="Shunhuang Road in autumn"></div>
+    <div class="steps">
+      <div class="sec-head" style="text-align:left;margin-bottom:28px">
+        <div class="eyebrow" data-i18n="howEye">HOW IT WAS BUILT</div>
+        <h2 data-i18n="howTitle">从路网到推荐</h2>
+      </div>
+      <div class="step"><div class="n">1</div><div><h4 data-i18n="st1t">拿真实路网</h4><p data-i18n="st1d">下载 Geofabrik 城市 OSM PBF，用纯 Python 解析出可骑行道路与 POI。</p></div></div>
+      <div class="step"><div class="n">2</div><div><h4 data-i18n="st2t">生成候选环线</h4><p data-i18n="st2d">多个骑行区域随机游走 + 最短路闭合，筛出距离与形状合格的环线。</p></div></div>
+      <div class="step"><div class="n">3</div><div><h4 data-i18n="st3t">算高程与难度</h4><p data-i18n="st3d">50 米重采样、SRTM30M 高程、坡度区间切分，得到 RDI 难度等级。</p></div></div>
+      <div class="step"><div class="n">4</div><div><h4 data-i18n="st4t">按季节推荐</h4><p data-i18n="st4d">景观、体感、难度、核验、丰富度合成四季星级，叠加骑友反馈持续重排。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="final">
+  <h2 data-i18n="finalTitle">同一条路，不同季节，推荐不一样</h2>
+  <p data-i18n="finalDesc">打开演示，切换城市与季节，点开一条路线听听中英文讲解，也可以自己提交反馈看排名怎么变。</p>
+  <a class="btn-main" href="index.html" data-i18n="enterDemo">进入演示 →</a>
+</div>
+
+<footer>
+  <div>骑迹 · Qiji — <span data-i18n="footSub">AI 与生活 · 中学生科技创新作品</span></div>
+  <div class="line" data-i18n="footData">数据：OpenStreetMap 路网 + SRTM30M 高程　·　地图 © 高德（GCJ-02）　·　照片：Photo by Yolanda</div>
+</footer>
+
+<script>
+/* 双语字典：默认中文，可切换英文 */
+const I18N = {
+  zh: {
+    brand:'骑迹 · Qiji', navCta:'进入演示', langBtn:'EN / 英文',
+    kicker:'AI 与生活 · 中学生科技创新作品',
+    heroTitle:'骑迹 <em>·</em>', heroEn:'QIJI · SEASONAL CYCLING COMPANION',
+    heroTag:'同一条路，不同季节，推荐不一样。<br>真实骑友的反馈，会让推荐变得更好。',
+    startExplore:'开始探索 →', seeCities:'看看三座城市',
+    sCities:'座城市', sRoutes:'条精选路线', sCandidates:'条候选数据', sVoice:'段双语语音',
+    d1:'北京 · 上海 · 中国香港', d2:'精选路线，中英双语讲解', d3:'季动态评分，冬天不推荐河景', d4:'条实地核验路线（顺黄旧路）',
+    citiesEye:'THREE CITIES', citiesTitle:'从北京出发，去更多城市',
+    citiesDesc:'每条路线都来自真实 OpenStreetMap 路网，经过随机环线生成、景观标注、高程采样和季节评分，不是手工编出来的。',
+    cityTag1:'首发城市', cityTag2:'第二城市', cityTag3:'第三城市',
+    city1:'北京', city1desc:'昌平十三陵、温榆河水系、海淀山后。顺黄旧路是唯一一条实地核验的河景平路，夏天树荫河风最好，冬天落叶后打折。',
+    city2:'上海', city2desc:'浦东滨江、苏州河、世纪公园、佘山与淀山湖。水系与公园穿城而过，适合轻松的城市漫游与通勤稳骑。',
+    city3:'中国香港', city3desc:'西贡、大屿山、沙田、屯门与元朗。山地与海岸交织，森林、河流与山景是这里的主角，难度普遍高于平原城市。',
+    routes:'精选路线', candidates:'候选数据',
+    featEye:'WHAT IT DOES', featTitle:'它不只是地图',
+    f1t:'会看季节', f1d:'同一条河景路，夏天 5 星、冬天 1 星。景观契合、体感、难度、核验与丰富度共同决定四季评分。',
+    f2t:'会学习', f2d:'7 维特征加权推荐，认证骑友权重更高、证据加权、180 天衰减。提交反馈后模型重新学习并实时重排。',
+    f3t:'中英双语', f3d:'每条路线都有中英文介绍与预生成的自然语音导航解说，刚到北京的外国同学也能直接看懂、听懂。',
+    f4t:'真实可核', f4d:'原始路网 WGS-84、绘制到高德地图转 GCJ-02；顺黄旧路有实地骑行轨迹与照片，发现算法误判后新增了水系标签。',
+    howEye:'HOW IT WAS BUILT', howTitle:'从路网到推荐',
+    st1t:'拿真实路网', st1d:'下载 Geofabrik 城市 OSM PBF，用纯 Python 解析出可骑行道路与 POI。',
+    st2t:'生成候选环线', st2d:'多个骑行区域随机游走 + 最短路闭合，筛出距离与形状合格的环线。',
+    st3t:'算高程与难度', st3d:'50 米重采样、SRTM30M 高程、坡度区间切分，得到 RDI 难度等级。',
+    st4t:'按季节推荐', st4d:'景观、体感、难度、核验、丰富度合成四季星级，叠加骑友反馈持续重排。',
+    finalTitle:'同一条路，不同季节，推荐不一样',
+    finalDesc:'打开演示，切换城市与季节，点开一条路线听听中英文讲解，也可以自己提交反馈看排名怎么变。',
+    enterDemo:'进入演示 →',
+    footSub:'AI 与生活 · 中学生科技创新作品',
+    footData:'数据：OpenStreetMap 路网 + SRTM30M 高程　·　地图 © 高德（GCJ-02）　·　照片：Photo by Yolanda'
+  },
+  en: {
+    brand:'Qiji · Seasonal Cycling', navCta:'Open demo', langBtn:'中文 / Chinese',
+    kicker:'AI & LIFE · STUDENT TECHNOLOGY PROJECT',
+    heroTitle:'Qiji <em>·</em>', heroEn:'QIJI · SEASONAL CYCLING COMPANION',
+    heroTag:'The same road, different seasons, different recommendations.<br>Real rider feedback makes the model learn and improve.',
+    startExplore:'Start exploring →', seeCities:'Explore three cities',
+    sCities:'cities', sRoutes:'curated routes', sCandidates:'candidate routes', sVoice:'bilingual voice clips',
+    d1:'Beijing · Shanghai · Hong Kong, China', d2:'curated routes with bilingual narration',
+    d3:'seasonal ratings — riverside routes drop in winter', d4:'field-checked route (Shunhuang Old Road)',
+    citiesEye:'THREE CITIES', citiesTitle:'From Beijing to more cities',
+    citiesDesc:'Every route comes from real OpenStreetMap road data — generated as candidate loops, tagged for scenery, sampled for elevation and rated by season. Nothing is hand-written.',
+    cityTag1:'First city', cityTag2:'Second city', cityTag3:'Third city',
+    city1:'Beijing', city1desc:'Ming Tombs reservoirs, Wenyu River waterways and Haidian foothills. Shunhuang Old Road is the only field-checked flat riverside route — shaded in summer, less scenic in winter.',
+    city2:'Shanghai', city2desc:'The Bund waterfront, Suzhou Creek, Century Park, Sheshan and Dianshan Lake. Waterways and parks run through the city, ideal for relaxed urban rides and commuting.',
+    city3:'Hong Kong, China', city3desc:'Sai Kung, Lantau, Sha Tin, Tuen Mun and Yuen Long. Mountains meet the coast; forest, rivers and hills dominate, with harder rides than the flatland cities.',
+    routes:'curated', candidates:'candidates',
+    featEye:'WHAT IT DOES', featTitle:'More than a map',
+    f1t:'Season-aware', f1d:'The same riverside route scores 5 stars in summer and 1 in winter. Scenery fit, comfort, difficulty, field checks and richness decide the seasonal rating.',
+    f2t:'Learns from riders', f2d:'7-feature weighted recommendation. Verified riders count more, evidence boosts weight, feedback decays over 180 days. Submit feedback and the ranking updates live.',
+    f3t:'Bilingual', f3d:'Every route has Chinese and English descriptions plus pre-generated natural narration, so students new to Beijing can read and listen in either language.',
+    f4t:'Real and checkable', f4d:'Raw roads are WGS-84 and converted to GCJ-02 for Gaode maps. Shunhuang Old Road has a real ride track and photos — discovering a mislabel led to a new waterway tag.',
+    howEye:'HOW IT WAS BUILT', howTitle:'From road data to recommendation',
+    st1t:'Get real road data', st1d:'Download city OSM PBF extracts from Geofabrik and parse rideable roads and POIs with pure Python.',
+    st2t:'Generate candidate loops', st2d:'Random walks across cycling areas plus shortest-path closure, filtered by distance and shape.',
+    st3t:'Sample elevation', st3d:'Resample every 50 m, query SRTM30M elevation, split into slope segments and compute an RDI difficulty grade.',
+    st4t:'Rank by season', st4d:'Scenery, comfort, difficulty, verification and richness form seasonal stars, blended with rider feedback.',
+    finalTitle:'Same road, different seasons, different recommendations',
+    finalDesc:'Open the demo, switch city and season, play a route narration in either language, and submit feedback to watch the ranking change.',
+    enterDemo:'Open the demo →',
+    footSub:'AI & Life · Student technology project',
+    footData:'Data: OpenStreetMap roads + SRTM30M elevation  ·  Map © AutoNavi (Gaode), GCJ-02  ·  Photos: Photo by Yolanda'
+  }
+};
+
+let LANG='zh';
+function applyLang(){
+  const d=I18N[LANG];
+  document.documentElement.lang = LANG==='zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const key=el.dataset.i18n;
+    if(d[key]!==undefined) el.innerHTML=d[key];
+  });
+  document.getElementById('langBtn').textContent=d.langBtn;
+  document.title = LANG==='zh'
+    ? '骑迹 · 会看季节的骑行伴侣 / Qiji · Seasonal Cycling Companion'
+    : 'Qiji · Seasonal Cycling Companion / 骑迹 · 会看季节的骑行伴侣';
+  const meta=document.querySelector('meta[name="description"]');
+  if(meta) meta.content = LANG==='zh'
+    ? '骑迹 Qiji — 一个会看季节的骑行路线伴侣。基于真实 OpenStreetMap 路网与 SRTM 高程，覆盖北京、上海、中国香港三座城市。'
+    : 'Qiji — a season-aware cycling companion built on real OpenStreetMap roads and SRTM elevation, covering Beijing, Shanghai and Hong Kong, China.';
+}
+function toggleLang(){ LANG = LANG==='zh' ? 'en' : 'zh'; applyLang(); }
+/* 默认中文；支持 ?lang=en 深链 */
+(function(){
+  const p=new URLSearchParams(location.search);
+  if(p.get('lang')==='en') LANG='en';
+  applyLang();
+})();
+</script>
+</body>
+</html>
