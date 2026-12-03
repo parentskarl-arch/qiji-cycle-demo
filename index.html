@@ -37,6 +37,8 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
   padding:7px 17px;font-size:14px;cursor:pointer;color:var(--ink);transition:.15s}
 .seasonbtn:hover{border-color:var(--green)}
 .seasonbtn.on{background:var(--green);color:#fff;border-color:var(--green)}
+.citytabs{display:flex;gap:6px;align-items:center;margin-left:4px}
+.citytabs .lbl{font-size:13px;color:var(--muted);margin-right:0}
 .viewtabs{display:flex;gap:0;margin-left:auto;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .viewtabs button{border:none;background:var(--card);padding:7px 15px;font-size:13px;cursor:pointer;color:var(--muted)}
 .viewtabs button.on{background:var(--green-l);color:var(--green-d);font-weight:600}
@@ -290,6 +292,8 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
 
   <div id="app">
     <div class="toolbar">
+      <span class="lbl" id="cityLbl">选择城市</span>
+      <div class="citytabs" id="cityTabs"></div>
       <span class="lbl" id="seasonLbl">选择季节</span>
       <button class="seasonbtn" data-s="spring">春</button>
       <button class="seasonbtn" data-s="summer">夏</button>
@@ -415,7 +419,41 @@ const FEATS=['season','scenery','levelFit','distFit','verified','offbeat','flat'
 /* v3：季节星级是唯一权威（已在 data.js 算好），不再用线性拉伸另算一套分。
    6 个非季节权重只负责"同星级内的个性化微调"（±10 分），不改变档位。 */
 const W0={season:0.12,scenery:0.22,levelFit:0.16,distFit:0.12,verified:0.18,offbeat:0.10,flat:0.10};
-let state={season:'',tag:'全部',view:'list',detailId:null,myStars:0};
+let state={season:'',tag:'全部',view:'list',detailId:null,myStars:0,city:'beijing'};
+/* CITY-VIEW: 当前城市的路线视图，所有列表/地图/详情都从这里取数据 */
+const CITY_META={beijing:{zh:'北京',en:'Beijing'},shanghai:{zh:'上海',en:'Shanghai'},hongkong:{zh:'中国香港',en:'Hong Kong, China'}};
+let CITY_ROUTES=ROUTES.filter(r=>!r.city||r.city==='beijing');
+function routesInCity(){return CITY_ROUTES;}
+function setCity(c){
+  if(!CITY_META[c])return;
+  state.city=c;
+  CITY_ROUTES=(c==='beijing')?ROUTES.filter(r=>!r.city||r.city==='beijing')
+    :ROUTES.filter(r=>r.city===c);
+  state.tag=T('全部','All');
+  overviewReady=false;/* 重建地图覆盖层 */
+  for(const k in overviewLines){try{overviewMap&&overviewMap.removeLayer(overviewLines[k]);}catch(e){}}
+  for(const k in overviewPins){try{overviewMap&&overviewMap.removeLayer(overviewPins[k]);}catch(e){}}
+  overviewLines={};overviewPins={};overviewSelected=null;
+  renderCityTabs();renderShell();renderChips();renderHighlight();renderList();
+  if(state.view==='map'){
+    renderMap();
+    /* 切城市后按新城市轨迹重新取景，否则沿用北京视野会看不到路线 */
+    if(overviewMap&&typeof L!=='undefined'){
+      const all=[];
+      routesInCity().forEach(r=>(r.polyline||[]).forEach(p=>all.push(wgs84ToGcj02(p.latitude,p.longitude))));
+      if(all.length){try{overviewMap.fitBounds(L.latLngBounds(all),{padding:[28,28]});}catch(e){}}
+    }
+  }
+}
+function renderCityTabs(){
+  const el=document.getElementById('cityTabs');if(!el)return;
+  el.innerHTML=Object.keys(CITY_META).map(c=>
+    `<button class="seasonbtn ${state.city===c?'on':''}" data-c="${c}">
+      ${esc(LANG==='zh'?CITY_META[c].zh:CITY_META[c].en)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>setCity(b.dataset.c));
+  const lbl=document.getElementById('cityLbl');
+  if(lbl)lbl.textContent=T('选择城市','City');
+}
 function monthSeason(){const m=new Date().getMonth()+1;return (m>=12||m<=2)?'winter':(m<=5?'spring':(m<=8?'summer':'autumn'));}
 function loadFb(){try{return JSON.parse(localStorage.getItem(FB_KEY)||'{}');}catch(e){return {};}}
 function saveFb(o){try{localStorage.setItem(FB_KEY,JSON.stringify(o));}catch(e){}}
@@ -424,7 +462,7 @@ function saveModel(m){try{localStorage.setItem(MODEL_KEY,JSON.stringify(m));}cat
 /* user profile: preference signals learned implicitly from saved feedback */
 function userProfile(){
   const all=loadFb(),p={level:2,dist:8,scenery:{},verified:0.5,offbeat:0.5,flat:0.5};let n=0;
-  Object.keys(all).forEach(id=>{const r=ROUTES.find(x=>x.id===id);if(!r)return;
+  Object.keys(all).forEach(id=>{const r=routesInCity().find(x=>x.id===id);if(!r)return;
     (all[id]||[]).forEach(f=>{const w=(WEIGHT[f.identity]||1)*(f.hasEvidence?1:0.3);
       const y=(f.stars-3)/2; /* -1..1 */
       p.level+=w*y*(r.level-2)*0.05;p.dist+=w*y*(r.distanceKm-8)*0.05;
@@ -463,7 +501,7 @@ function modelScore(r,s,model,prof){
 function trainModel(){
   const all=loadFb(),model=loadModel(),prof=userProfile();
   const samples=[];
-  Object.keys(all).forEach(id=>{const r=ROUTES.find(x=>x.id===id);if(!r)return;
+  Object.keys(all).forEach(id=>{const r=routesInCity().find(x=>x.id===id);if(!r)return;
     (all[id]||[]).forEach(f=>{const age=(Date.now()-f.at)/86400000,decay=Math.max(0,1-age/180);
       const w=(WEIGHT[f.identity]||1)*(f.hasEvidence?1:0.3)*decay;
       if(w<=0)return;samples.push({r,s:'summer',y:f.stars/20,w,w0:w});});});
@@ -628,7 +666,7 @@ let mapView={scale:1,tx:0,ty:0},mapReady=false;
 const MAP_COLORS=['#1d9e75','#ba7517','#2b7fa8','#8b6fc4','#c0563b','#4f9d9d'];
 function mapBounds(){
   let a=90,b=-90,c=180,d=-180;
-  ROUTES.forEach(r=>(r.polyline||[]).forEach(p=>{a=Math.min(a,p.latitude);b=Math.max(b,p.latitude);c=Math.min(c,p.longitude);d=Math.max(d,p.longitude);}));
+  routesInCity().forEach(r=>(r.polyline||[]).forEach(p=>{a=Math.min(a,p.latitude);b=Math.max(b,p.latitude);c=Math.min(c,p.longitude);d=Math.max(d,p.longitude);}));
   return {minLat:a,maxLat:b,minLon:c,maxLon:d};
 }
 function proj(p,B,W,H,pad){
@@ -663,7 +701,7 @@ function selectRoute(id){
 }
 function renderMapList(){
   const el=document.getElementById('mapList');if(!el)return;
-  const ranked=rankRoutes(ROUTES,state.season);
+  const ranked=rankRoutes(routesInCity(),state.season);
   el.innerHTML=ranked.map((r,i)=>{
     const col=r.id==='shunhuang-verified'?'#e05c3b':MAP_COLORS[i%MAP_COLORS.length];
     return `<div class="mapitem ${overviewSelected===r.id?'on':''}" data-id="${r.id}">
@@ -679,12 +717,39 @@ function renderMapList(){
 function initOverviewMap(){
   const el=document.getElementById('overviewMap');
   if(!el||typeof L==='undefined')return false;
-  if(overviewMap){setTimeout(()=>overviewMap.invalidateSize(),40);renderMapList();return true;}
+  if(overviewMap){
+    setTimeout(()=>overviewMap.invalidateSize(),40);
+    if(Object.keys(overviewLines).length===0&&routesInCity().length){
+      /* 切城市后图层已清空：按新城市轨迹重建 */
+      const all=[];
+      routesInCity().forEach((r,i)=>{
+        const latlngs=(r.polyline||[]).map(p=>wgs84ToGcj02(p.latitude,p.longitude));
+        if(latlngs.length<2)return;
+        all.push(...latlngs);
+        const col=r.id==='shunhuang-verified'?'#e05c3b':MAP_COLORS[i%MAP_COLORS.length];
+        const line=L.polyline(latlngs,{color:col,weight:i<5?3.5:2.5,opacity:.7,smoothFactor:0,lineCap:'round'}).addTo(overviewMap);
+        line.options.miColor=col;
+        line.bindTooltip(nameOf(r)+' · '+r.distanceKm+' km',{sticky:true});
+        line.on('click',()=>openDetail(r.id));
+        overviewLines[r.id]=line;
+        const pin=L.marker(latlngs[0],{
+          icon:L.divIcon({className:'rp-icon',html:'<div class="routepin" style="color:'+col+'">'+(i+1)+'</div>',iconSize:[24,24],iconAnchor:[12,12]}),
+          zIndexOffset:500
+        }).addTo(overviewMap);
+        pin.on('click',()=>selectRoute(r.id));
+        pin.on('dblclick',()=>openDetail(r.id));
+        overviewPins[r.id]=pin;
+      });
+      if(all.length){try{overviewMap.fitBounds(L.latLngBounds(all),{padding:[28,28]});}catch(e){}
+        if(!overviewSelected)selectRoute(routesInCity()[0].id);}
+    }
+    renderMapList();return true;
+  }
   try{
-    overviewMap=L.map(el,{zoomControl:false,attributionControl:false}).setView([40.05,116.45],10);
+    overviewMap=L.map(el,{zoomControl:false,attributionControl:false}).setView([31.2,121.5],9);
     L.tileLayer(GAODE_TILES,{subdomains:'1234',maxZoom:18,minZoom:8}).addTo(overviewMap);
     const all=[];
-    ROUTES.forEach((r,i)=>{
+    routesInCity().forEach((r,i)=>{
       const latlngs=(r.polyline||[]).map(p=>wgs84ToGcj02(p.latitude,p.longitude));
       if(latlngs.length<2)return;
       all.push(...latlngs);
@@ -720,7 +785,7 @@ function renderMap(){
   const grid=[];
   for(let i=0;i<=6;i++){const x=pad+i*(W-2*pad)/6;grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#d7e5df" stroke-width="1"/>`);}
   for(let i=0;i<=4;i++){const y=pad+i*(H-2*pad)/4;grid.push(`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#d7e5df" stroke-width="1"/>`);}
-  const ranked=rankRoutes(ROUTES,state.season);
+  const ranked=rankRoutes(routesInCity(),state.season);
   const paths=ranked.map((r,i)=>{
     const pts=r.polyline||[];if(pts.length<2)return '';
     const col=r.id==='shunhuang-verified'?'#e05c3b':MAP_COLORS[i%MAP_COLORS.length];
@@ -734,7 +799,7 @@ function renderMap(){
   svg.innerHTML=`<g id="mapLayer" transform="translate(${mapView.tx} ${mapView.ty}) scale(${mapView.scale})">
     <rect x="-2000" y="-2000" width="6000" height="6000" fill="#eef4f1"/>
     ${grid.join('')}${paths}
-    <text x="${pad+6}" y="${pad+16}" font-size="12" fill="#7b9389">${T('北京近郊 · 按真实坐标投影，拖拽/滚轮可浏览','Beijing outskirts · real coordinates · drag / scroll to explore')}</text>
+    <text x="${pad+6}" y="${pad+16}" font-size="12" fill="#7b9389">${(LANG==='zh'?(CITY_META[state.city]||CITY_META.beijing).zh:(CITY_META[state.city]||CITY_META.beijing).en)+T(' · 按真实坐标投影，拖拽/滚轮可浏览',' · real coordinates · drag / scroll to explore')}</text>
   </g>`;
   document.getElementById('mapNote').textContent=T('示意地图：由真实轨迹坐标投影绘制，不含底图瓦片，不能用作实际导航。','Schematic map: projected from real track coordinates, no map tiles — not for real navigation.');
   document.getElementById('mapLegend').innerHTML=TAG_EN&&LANG==='en'
@@ -787,7 +852,7 @@ function bindMapControls(){
 
 /* ============ list ============ */
 function renderChips(){
-  const all=T('全部','All');const tags=[all,...new Set(ROUTES.map(r=>r.tag))];
+  const all=T('全部','All');const tags=[all,...new Set(routesInCity().map(r=>r.tag))];
   if(!tags.includes(state.tag))state.tag=all;
   document.getElementById('chips').innerHTML=tags.map(t=>{
     const label=t===all?all:tagOf({tag:t});
@@ -831,7 +896,7 @@ function renderAiPanel(){
     <div class="aiweights">${bars}</div><div class="aistatus" style="margin-top:8px">${tip}</div>`;
 }
 function renderList(){
-  const all=T('全部','All');let routes=rankRoutes(ROUTES,state.season);
+  const all=T('全部','All');let routes=rankRoutes(routesInCity(),state.season);
   if(state.tag!==all)routes=routes.filter(r=>r.tag===state.tag);
   if(!routes.length){document.getElementById('list').innerHTML='<div class="empty">'+T('该分类下暂无路线','No routes in this category')+'</div>';return;}
   document.getElementById('list').innerHTML=routes.map((r,i)=>{
@@ -896,7 +961,7 @@ function buildPrompt(r,s){
 
 /* ============ detail ============ */
 function openDetail(id){
-  const r=ROUTES.find(x=>x.id===id);if(!r)return;
+  const r=routesInCity().find(x=>x.id===id);if(!r)return;
   state.detailId=id;state.myStars=0;
   const s=state.season,sc=r.season||{},pts=pointsOf(r);
   const seasons=['spring','summer','autumn','winter'].map(k=>
@@ -1536,10 +1601,13 @@ function renderShell(){
   document.getElementById('seasonLbl').textContent=T('选择季节','Season');
   document.getElementById('tabList').textContent=T('☰ 列表','☰ List');
   document.getElementById('tabMap').textContent=T('◎ 地图','◎ Map');
-  document.getElementById('mapTitle').textContent=T('北京近郊 · 21 条精选路线地图','Beijing outskirts · 21 curated routes');
+  const cm=CITY_META[state.city]||CITY_META.beijing;
+  document.getElementById('mapTitle').textContent=
+    (LANG==='zh'?cm.zh:cm.en)+' · '+routesInCity().length+T(' 条精选路线地图',' curated routes on map');
+  renderCityTabs();
   document.getElementById('langBtn').textContent=LANG==='zh'?'EN / 英文':'中文 / Chinese';
   document.getElementById('statbar').innerHTML=[
-    [21,T('条精选路线','curated routes')],[200,T('条候选数据','candidate routes')],
+    [routesInCity().length,T('条精选路线','curated routes')],[state.city==='beijing'?200:120,T('条候选数据','candidate routes')],
     [1,T('条实地核验','field-checked')],[4,T('季动态推荐','seasonal rankings')]
   ].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   document.getElementById('dataNote').innerHTML='<b>'+T('数据说明','Data note')+'</b>：'+
@@ -1549,7 +1617,7 @@ function renderShell(){
   document.getElementById('techBody').textContent=T(
     '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考）。反馈与模型权重存于浏览器本地，演示用。',
     'Recommender: a 7-feature linear model (season, scenery fit, level fit, distance fit, field check, obscurity, flatness) trained with gradient descent (40 epochs, lr 0.06) on feedback. Trust weights: verified rider 3 / regular 1 / new 0.5, ×0.3 without evidence, 180-day decay. Submitting feedback retrains the weights and re-ranks routes live; the 7 weights are visualized at the top. Navigation uses Leaflet with real Gaode tiles (GCJ-02); the raw WGS-84 route coordinates are converted on the fly to align, and the marker moves along the real track. Voice uses pre-generated natural speech in Chinese and English. Photos are real Beijing shots from Pexels (scenery reference). Feedback and model weights are stored locally in the browser.');
-  document.querySelectorAll('.seasonbtn').forEach((b,i)=>b.textContent=sname(['spring','summer','autumn','winter'][i]));
+  document.querySelectorAll('.seasonbtn[data-s]').forEach((b,i)=>b.textContent=sname(['spring','summer','autumn','winter'][i]));
 }
 /* ============ cover ============ */
 function renderCover(){
@@ -1582,7 +1650,7 @@ function enterApp(){const c=document.getElementById('cover');if(!c)return;
   renderCover();
 })();
 function setSeason(s){state.season=s;
-  document.querySelectorAll('.seasonbtn').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  document.querySelectorAll('.seasonbtn[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
   renderHighlight();renderList();if(state.view==='map')renderMap();}
 function setView(v){state.view=v;
   document.getElementById('listView').classList.toggle('hidden',v!=='list');
@@ -1590,7 +1658,7 @@ function setView(v){state.view=v;
   document.getElementById('tabList').classList.toggle('on',v==='list');
   document.getElementById('tabMap').classList.toggle('on',v==='map');
   if(v==='map')renderMap();}
-document.querySelectorAll('.seasonbtn').forEach(b=>b.onclick=()=>setSeason(b.dataset.s));
+document.querySelectorAll('.seasonbtn[data-s]').forEach(b=>b.onclick=()=>setSeason(b.dataset.s));
 document.getElementById('tabList').onclick=()=>setView('list');
 document.getElementById('tabMap').onclick=()=>setView('map');
 document.getElementById('langBtn').onclick=()=>{
@@ -1601,13 +1669,15 @@ document.getElementById('langBtn').onclick=()=>{
   if(!document.getElementById('detail').classList.contains('hidden'))openDetail(state.detailId);
 };
 state.season=monthSeason();
-renderShell();renderChips();setSeason(state.season);
+CITY_ROUTES=ROUTES.filter(r=>!r.city||r.city==='beijing');
+renderCityTabs();renderShell();renderChips();setSeason(state.season);
 /* Deep links for demos: #lang=en, #view=map, #route=shunhuang-verified, #nav=1 */
 (function(){
   const h=location.hash.slice(1);if(!h)return;
   const p=new URLSearchParams(h);
   /* any demo deep link skips the cover so #route / #nav links land directly on content */
-  if(p.get('lang')||p.get('view')||p.get('route')||p.get('nav'))enterApp();
+  if(p.get('lang')||p.get('view')||p.get('route')||p.get('nav')||p.get('city'))enterApp();
+  const c=p.get('city');if(c&&CITY_META[c])setCity(c);
   if(p.get('lang')==='en'){LANG='en';document.documentElement.lang='en';
     /* deep-linked UI language must also drive the voice, regardless of param order */
     curVoiceLang='en-US';
