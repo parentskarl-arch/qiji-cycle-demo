@@ -332,7 +332,7 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
   <div class="detail hidden" id="detail"></div>
 
   <footer>
-    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。其中 1 条完成实地核验，出发前请在地图确认通行。</p>
+    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；北京、上海、中国香港的路线配有带摄影者署名的真实城市景观照片，仅作当地景观参考，不是路线实拍，也不代表已完成实地核验。其中 1 条完成实地核验，出发前请在地图确认通行。</p>
     <details>
       <summary id="techTitle">技术说明（答辩可用）</summary>
       <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考）。反馈与模型权重存于浏览器本地，演示用。</p>
@@ -574,7 +574,10 @@ function photoFor(r,s,small){
   const list=(typeof PHOTOS!=='undefined'&&PHOTOS[r.id])||[];
   if(!list.length)return small?'':artSvg(r,s,true);
   let f=list[0];
-  const src='photos/bj/'+f, credit=(typeof PHOTO_CREDIT!=='undefined'&&PHOTO_CREDIT[f])||'Pexels';
+  const rel=(f.indexOf('/')>=0?f:'bj/'+f);
+  const src='photos/'+rel;
+  const rawCredit=(typeof PHOTO_CREDIT!=='undefined'&&PHOTO_CREDIT[f])||'Pexels';
+  const credit=String(rawCredit).replace(/\s*\/\s*Pexels$/i,'');
   const isOwn=(r.id==='shunhuang-verified');
   // 顺黄路孩子实拍是竖幅：详情页做成并排竖版画廊，完整保留林荫道纵深，不裁成横条
   if(isOwn&&!small&&list.length>1){
@@ -584,7 +587,7 @@ function photoFor(r,s,small){
       const caption=LANG==='zh'
         ? 'Photo by Yolanda · 顺黄路 · '+scene
         : 'Photo by Yolanda · Shunhuang Road · '+sceneEn;
-      return `<figure><img src="photos/bj/${fn}" alt="${esc(nameOf(r))} · ${esc(scene)}" loading="lazy">
+      return `<figure><img src="photos/${fn.indexOf('/')>=0?fn:'bj/'+fn}" alt="${esc(nameOf(r))} · ${esc(scene)}" loading="lazy">
         <figcaption>${esc(caption)}</figcaption></figure>`;
     }).join('');
     return `<div class="photogallery">${figs}</div>`;
@@ -592,7 +595,7 @@ function photoFor(r,s,small){
   if(small)return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">`;
   const cap = isOwn
     ? T('Photo by Yolanda（顺黄路 · ','Photo by Yolanda (Shunhuang Road · ')+esc(credit)+(LANG==='en'?')':T('）',')'))
-    : T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')+esc(credit)+T('）· 同类景观参考',') · scenery reference');
+    : T('真实照片 · 来自 Pexels（','Real photo · from Pexels (')+esc(credit)+T('）· 当地景观参考，非路线实拍',') · local scenery reference, not a photo of the route');
   return `<img src="${src}" alt="${esc(nameOf(r))}" style="width:100%;display:block;max-height:340px;object-fit:cover" loading="lazy">
     <div class="artcap">${cap} · ${sname(s)}</div>`;
 }
@@ -1611,8 +1614,8 @@ function renderShell(){
     [1,T('条实地核验','field-checked')],[4,T('季动态推荐','seasonal rankings')]
   ].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   document.getElementById('dataNote').innerHTML='<b>'+T('数据说明','Data note')+'</b>：'+
-    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；其余景观插画由路线数据程序化生成，为示意画面而非实拍照片。其中 1 条完成实地核验，出发前请在地图确认通行。',
-      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw coordinates in WGS-84 and converted to GCJ-02 when drawn on Gaode maps. The Shunhuang Road photos were taken by Yolanda (Photo by Yolanda); other scenery illustrations are procedurally generated, not real photos. One route is field-checked; check a map before riding.');
+    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始坐标 WGS-84、绘制到高德地图时转换为 GCJ-02。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；北京、上海、中国香港的路线配有带摄影者署名的真实城市景观照片，仅作当地景观参考，不是路线实拍，也不代表已完成实地核验。其中 1 条完成实地核验，出发前请在地图确认通行。',
+      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw coordinates in WGS-84 and converted to GCJ-02 when drawn on Gaode maps. The Shunhuang Road photos were taken by Yolanda (Photo by Yolanda); routes in Beijing, Shanghai and Hong Kong, China carry credited real city photographs as local scenery references. They are not photographs of the routes themselves and do not mean the routes were field-checked. One route is field-checked; check a map before riding.');
   document.getElementById('techTitle').textContent=T('技术说明（答辩可用）','Technical notes (for the interview)');
   document.getElementById('techBody').textContent=T(
     '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，权重经用户反馈用梯度下降训练（40 轮，学习率 0.06）；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线原始 WGS-84 坐标绘制时实时转换对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 北京实拍（同类景观参考）。反馈与模型权重存于浏览器本地，演示用。',
