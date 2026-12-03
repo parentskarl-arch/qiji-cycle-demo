@@ -226,7 +226,7 @@ footer .line{margin-top:6px}
       <div class="feature">
         <div class="ficon" style="background:#e8f1f7;color:#2b7fa8">⌁</div>
         <h4 data-i18n="f4t">真实可核</h4>
-        <p data-i18n="f4d">原始路网 WGS-84、绘制到高德地图转 GCJ-02；顺黄旧路有实地骑行轨迹与照片，发现算法误判后新增了水系标签。</p>
+        <p data-i18n="f4d">原始路网 WGS-84，路线生成时已转为 GCJ-02 与高德瓦片对齐；顺黄旧路有实地骑行轨迹与照片，发现算法误判后新增了水系标签。</p>
       </div>
     </div>
   </div>
@@ -256,7 +256,7 @@ footer .line{margin-top:6px}
 
 <footer>
   <div>骑迹 · Qiji — <span data-i18n="footSub">AI 与生活 · 中学生科技创新作品</span></div>
-  <div class="line" data-i18n="footData">数据：OpenStreetMap 路网 + SRTM30M 高程　·　地图 © 高德（GCJ-02）　·　照片：Photo by Yolanda</div>
+  <div class="line" data-i18n="footData">数据：OpenStreetMap 路网 + SRTM30M 高程　·　地图 © 高德（GCJ-02）　·　照片：Yolanda 实拍 + Pexels（卡片署名）</div>
 </footer>
 
 <script>
@@ -281,7 +281,7 @@ const I18N = {
     f1t:'会看季节', f1d:'同一条河景路，夏天 5 星、冬天 1 星。景观契合、体感、难度、核验与丰富度共同决定四季评分。',
     f2t:'会学习', f2d:'7 维特征加权推荐，认证骑友权重更高、证据加权、180 天衰减。提交反馈后模型重新学习并实时重排。',
     f3t:'中英双语', f3d:'每条路线都有中英文介绍与预生成的自然语音导航解说，刚到北京的外国同学也能直接看懂、听懂。',
-    f4t:'真实可核', f4d:'原始路网 WGS-84、绘制到高德地图转 GCJ-02；顺黄旧路有实地骑行轨迹与照片，发现算法误判后新增了水系标签。',
+    f4t:'真实可核', f4d:'原始路网 WGS-84，路线生成时已转为 GCJ-02 与高德瓦片对齐；顺黄旧路有实地骑行轨迹与照片，发现算法误判后新增了水系标签。',
     howEye:'HOW IT WAS BUILT', howTitle:'从路网到推荐',
     st1t:'拿真实路网', st1d:'下载 Geofabrik 城市 OSM PBF，用纯 Python 解析出可骑行道路与 POI。',
     st2t:'生成候选环线', st2d:'多个骑行区域随机游走 + 最短路闭合，筛出距离与形状合格的环线。',
@@ -291,7 +291,7 @@ const I18N = {
     finalDesc:'打开演示，切换城市与季节，点开一条路线听听中英文讲解，也可以自己提交反馈看排名怎么变。',
     enterDemo:'进入演示 →',
     footSub:'AI 与生活 · 中学生科技创新作品',
-    footData:'数据：OpenStreetMap 路网 + SRTM30M 高程　·　地图 © 高德（GCJ-02）　·　照片：Photo by Yolanda'
+    footData:'数据：OpenStreetMap 路网 + SRTM30M 高程　·　地图 © 高德（GCJ-02）　·　照片：Yolanda 实拍 + Pexels（卡片署名）'
   },
   en: {
     brand:'Qiji · Seasonal Cycling', navCta:'Open demo', langBtn:'中文 / Chinese',
@@ -313,7 +313,7 @@ const I18N = {
     f1t:'Season-aware', f1d:'The same riverside route scores 5 stars in summer and 1 in winter. Scenery fit, comfort, difficulty, field checks and richness decide the seasonal rating.',
     f2t:'Learns from riders', f2d:'7-feature weighted recommendation. Verified riders count more, evidence boosts weight, feedback decays over 180 days. Submit feedback and the ranking updates live.',
     f3t:'Bilingual', f3d:'Every route has Chinese and English descriptions plus pre-generated natural narration, so students new to Beijing can read and listen in either language.',
-    f4t:'Real and checkable', f4d:'Raw roads are WGS-84 and converted to GCJ-02 for Gaode maps. Shunhuang Old Road has a real ride track and photos — discovering a mislabel led to a new waterway tag.',
+    f4t:'Real and checkable', f4d:'Raw roads are WGS-84, converted to GCJ-02 at build time to align with Gaode tiles. Shunhuang Old Road has a real ride track and photos — discovering a mislabel led to a new waterway tag.',
     howEye:'HOW IT WAS BUILT', howTitle:'From road data to recommendation',
     st1t:'Get real road data', st1d:'Download city OSM PBF extracts from Geofabrik and parse rideable roads and POIs with pure Python.',
     st2t:'Generate candidate loops', st2d:'Random walks across cycling areas plus shortest-path closure, filtered by distance and shape.',
@@ -323,7 +323,7 @@ const I18N = {
     finalDesc:'Open the demo, switch city and season, play a route narration in either language, and submit feedback to watch the ranking change.',
     enterDemo:'Open the demo →',
     footSub:'AI & Life · Student technology project',
-    footData:'Data: OpenStreetMap roads + SRTM30M elevation  ·  Map © AutoNavi (Gaode), GCJ-02  ·  Photos: Photo by Yolanda'
+    footData:'Data: OpenStreetMap roads + SRTM30M elevation  ·  Map © AutoNavi (Gaode), GCJ-02  ·  Photos: Yolanda + Pexels (credited on cards)'
   }
 };
 
