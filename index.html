@@ -75,6 +75,16 @@ header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:18p
 .card-main{flex:1;min-width:0}
 .card-name{font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .vbadge{background:var(--green-l);color:var(--green-d);font-size:11px;padding:2px 8px;border-radius:6px;font-weight:600}
+.sup-badge{font-size:11px;padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.sup-good{background:var(--green-l);color:var(--green-d)}
+.sup-limited{background:var(--amber-l);color:#8a5a12}
+.sup-none{background:#fdecec;color:#a32d2d}
+.supply-card{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:4px 0 16px;background:var(--card)}
+.supply-card .sc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.supply-card .sc-head b{font-size:14px;color:var(--ink)}
+.supply-card .sc-body{font-size:13px;color:var(--ink);line-height:1.7}
+.supply-card .sc-detail{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6}
+.sup-rule{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6}
 .card-desc{color:var(--muted);font-size:13px;margin-top:3px}
 .card-meta{display:flex;gap:12px;flex-wrap:wrap;margin-top:7px;font-size:12px;color:var(--muted)}
 .card-meta b{color:var(--ink);font-weight:600}
@@ -332,7 +342,7 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
   <div class="detail hidden" id="detail"></div>
 
   <footer>
-    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始路网为 WGS-84，路线数据在生成时已统一转换成高德所需的 GCJ-02，地图按此直接绘制。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；北京、上海、中国香港的路线配有带摄影者署名的真实城市景观照片，仅作当地景观参考，不是路线实拍，也不代表已完成实地核验。其中 1 条完成实地核验，出发前请在地图确认通行。</p>
+    <p id="dataNote"><b>数据说明</b>：路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始路网为 WGS-84，路线数据在生成时已统一转换成高德所需的 GCJ-02，地图按此直接绘制。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；北京、上海、中国香港的路线配有带摄影者署名的真实城市景观照片，仅作当地景观参考，不是路线实拍，也不代表已完成实地核验。其中 1 条完成实地核验，出发前请在地图确认通行。补给档位按沿途能否买到吃喝分为充足、有限、无三档，来自开放地图 POI，非逐一实地核验；停车点、加油站不算可靠补给。</p>
     <details>
       <summary id="techTitle">技术说明（答辩可用）</summary>
       <p id="techBody">推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，收到用户反馈后会用梯度下降重新训练（40 轮，学习率 0.06），演示初始权重为设定值；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线坐标在生成时已转成 GCJ-02，与高德瓦片直接对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 三城实景（同类景观参考，非路线实拍）。反馈与模型权重存于浏览器本地，演示用。</p>
@@ -350,6 +360,43 @@ details p{font-size:12px;color:var(--muted);margin-top:8px}
 /* ============ i18n & name maps ============ */
 let LANG='zh';
 function T(zh,en){return LANG==='en'?en:zh;}
+
+/* ===== supply principle helpers ===== */
+const SUP_CLS={good:'sup-good',limited:'sup-limited',none:'sup-none'};
+function supplyOf(r){return r&&r.supplyPlan||null;}
+function supplyBadge(r){
+  const p=supplyOf(r);if(!p)return '';
+  const cls=SUP_CLS[p.tier]||'sup-none';
+  const label=LANG==='zh'?p.labelZh:p.labelEn;
+  const mark=p.needBring?'!':'✓';
+  return `<span class="sup-badge ${cls}">${mark} ${esc(label)}</span>`;
+}
+function supplyMini(r){
+  const p=supplyOf(r);if(!p)return '';
+  return LANG==='zh'?(p.needBring?'自带物资':'沿途可补给'):(p.needBring?'Bring own':'Supply available');
+}
+function supplySpeak(r){
+  const p=supplyOf(r);if(!p)return LANG==='zh'?'暂无补给信息':'No supply information yet';
+  return LANG==='zh'?p.bringZh:p.bringEn;
+}
+function supplyCard(r){
+  const p=supplyOf(r);
+  if(!p)return '';
+  const cls=SUP_CLS[p.tier]||'sup-none';
+  const head=LANG==='zh'?p.labelZh:p.labelEn;
+  const bring=LANG==='zh'?p.bringZh:p.bringEn;
+  const detail=LANG==='zh'?p.detailZh:p.detailEn;
+  const rule=LANG==='zh'
+    ? '补给原则：以沿途能否买到吃喝为标准，分为充足、有限、无三档；停车位与加油站不算可靠补给。数据来自开放地图 POI，出发前请自行确认。'
+    : 'Supply rule: graded good / limited / none by whether food and drinks can be bought along the way; parking and fuel stops do not count. Data comes from open map POI — confirm before you go.';
+  return `<div class="supply-card">
+    <div class="sc-head"><b>${T('补给与自带物资','Supply & what to bring')}</b><span class="sup-badge ${cls}">${esc(head)}</span></div>
+    <div class="sc-body"><b>${T('要不要自己带：','Bring your own: ')}</b>${esc(bring)}</div>
+    <div class="sc-detail">${esc(detail)}</div>
+    <div class="sup-rule">${T(rule,'')||rule}</div>
+  </div>`;
+}
+
 const SEASON={spring:['春','Spring'],summer:['夏','Summer'],autumn:['秋','Autumn'],winter:['冬','Winter']};
 function sname(k){return T(SEASON[k][0],SEASON[k][1]);}
 const TAG_EN={'河景漫游':'Riverside Ride','秘境探索':'Hidden Trail','刷山挑战':'Hill Climb','绿道治愈':'Greenway Escape','湖畔漫游':'Lakeside Ride','通勤稳骑':'Easy Commute'};
@@ -710,7 +757,7 @@ function renderMapList(){
     return `<div class="mapitem ${overviewSelected===r.id?'on':''}" data-id="${r.id}">
       <span class="mi-num" style="background:${col}">${i+1}</span>
       <span class="mi-body"><span class="mi-name">${esc(nameOf(r))}</span>
-      <span class="mi-meta">${r.distanceKm} km · ${T('推荐','Score')} ${Math.round(r.recommendScore)}</span></span></div>`;
+      <span class="mi-meta">${r.distanceKm} km · ${supplyMini(r)} · ${T('推荐','Score')} ${Math.round(r.recommendScore)}</span></span></div>`;
   }).join('');
   el.querySelectorAll('.mapitem').forEach(item=>{
     item.onclick=()=>selectRoute(item.dataset.id);
@@ -911,6 +958,7 @@ function renderList(){
         <div class="card-name">${esc(nameOf(r))} ${r.verified?'<span class="vbadge">'+T('实地核验','Field-checked')+'</span>':''}</div>
         <div class="card-desc">${esc(descOf(r))}</div>
         <div class="card-meta">
+          ${supplyBadge(r)}
           <span class="tagpill">${esc(tagOf(r))}</span>
           <span>${T('难度','Level')} <b>${esc(diffOf(r))}</b></span>
           <span>${T('爬升','Gain')} <b>${Math.round(r.cumulativeGain)}m</b></span>
@@ -934,10 +982,10 @@ function ruleGuide(r,s){
   const scn=(r.scenery||[]).map(scOf).join('·')||T('开阔路景','open road');
   if(LANG==='zh'){
     const v=score>=5?'现在正是骑它的好时候。':score>=4?'现在去挺合适。':score===3?'现在骑还行，不算最佳。':'现在不是最佳季节，建议等等。';
-    return `${nameOf(r)}，${r.distanceKm} 公里，${terrain}，沿线是${scn}。${v}最佳季节是${best}，本季评分 ${score}/5。${note?note+'。':''}${r.verified?'这条线已完成实地核验，数据可靠。':'这条线由真实路网自动生成，出发前请在地图确认通行。'}`;
+    return `${nameOf(r)}，${r.distanceKm} 公里，${terrain}，沿线是${scn}。${v}最佳季节是${best}，本季评分 ${score}/5。${note?note+'。':''}补给方面：${supplySpeak(r)}${r.verified?'这条线已完成实地核验，数据可靠。':'这条线由真实路网自动生成，出发前请在地图确认通行。'}`;
   }
   const v=score>=5?'This is the best time of year to ride it.':score>=4?'A good time to go.':score===3?'Rideable, but not at its best.':'Not the ideal season — consider waiting.';
-  return `${nameOf(r)} is ${r.distanceKm} km, ${terrain}, with ${scn} along the way. ${v} Best season: ${best}; current score ${score}/5. ${note?note+' ':''}${r.verified?'This route has been field-checked.':'Auto-generated from real road data — confirm on a map before riding.'}`;
+  return `${nameOf(r)} is ${r.distanceKm} km, ${terrain}, with ${scn} along the way. ${v} Best season: ${best}; current score ${score}/5. ${note?note+' ':''}On supplies: ${supplySpeak(r)} ${r.verified?'This route has been field-checked.':'Auto-generated from real road data — confirm on a map before riding.'}`;
 }
 function buildPrompt(r,s){
   const sc=r.season||{},terrain=r.cumulativeGain<30?(LANG==='zh'?'基本平路':'flat'):(LANG==='zh'?'有起伏':'rolling');
@@ -947,6 +995,7 @@ function buildPrompt(r,s){
     `路线：${r.name}，位于${r.area}。`,
     `距离 ${r.distanceKm} 公里，累计爬升 ${r.cumulativeGain} 米（${terrain}）。`,
     `难度 ${r.difficulty4}，RDI ${r.rdi}。`,
+    `补给情况：${supplySpeak(r)}（来自地图数据，非实地核验）。`,
     `沿线景观：${scn}；最佳季节：${sc.best?SEASON[sc.best][0]:'四季皆宜'}。`,
     `当前是${sname(s)}季，本季评分 ${sc[s]||3}/5。${noteOf(r,s)?'注意：'+noteOf(r,s):''}`,
     r.verified?'这条路线已完成实地核验。':'这条路线由 OSM 路网数据自动生成，尚未实地核验。'
@@ -956,6 +1005,7 @@ function buildPrompt(r,s){
     `Route: ${nameOf(r)}, near ${areaOf(r)}.`,
     `${r.distanceKm} km with ${r.cumulativeGain} m climbing (${terrain}).`,
     `Difficulty: ${diffOf(r)}, RDI ${r.rdi}.`,
+    `Supplies: ${supplySpeak(r)} (from map data, not field-verified).`,
     `Scenery: ${scn}; best season: ${sname(sc.best||'summer')}.`,
     `Current season: ${sname(s)}, score ${sc[s]||3}/5. ${noteOf(r,s)}`,
     r.verified?'Field-checked for accuracy.':'Auto-generated from OSM data; not field-checked yet.'
@@ -986,6 +1036,8 @@ function openDetail(id){
     <div class="section-title">${T('四季评分','Seasonal ratings')}</div>
     <div class="seasonrow">${seasons}</div>
     <div class="seasonhint">${T('星级算法：景观契合 50% · 体感舒适 22% · 难度 10% · 实地核验 6% · 景观丰富度 12%；风大/落叶另扣分。推荐分 = 当季星级(20–100) + AI 个性化微调(±10)，星级与分数同源。','Rating algorithm: scenery fit 50% · comfort 22% · difficulty 10% · field-check 6% · scenery richness 12%; wind/leaf-off penalties apply. Score = seasonal stars (20–100) + AI personalization (±10); stars and score share one source.')}</div>
+    <div class="section-title">${T('补给与自带物资','Supply & what to bring')}</div>
+    ${supplyCard(r)}
     <div class="section-title">${T('路线介绍','About this route')}</div>
     <ul class="points">${pts.map(p=>`<li><b>${esc(p.label)}：</b>${esc(p.text)}</li>`).join('')}</ul>
     <div class="section-title">${T('真实轨迹','Real track')} · ${r.polyline.length} ${T('个路网点','road nodes')}</div>
@@ -1598,8 +1650,8 @@ function renderShell(){
     [1,T('条实地核验','field-checked')],[4,T('季动态推荐','seasonal rankings')]
   ].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
   document.getElementById('dataNote').innerHTML='<b>'+T('数据说明','Data note')+'</b>：'+
-    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始路网为 WGS-84，路线数据在生成时已统一转换成高德所需的 GCJ-02，地图按此直接绘制。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；北京、上海、中国香港的路线配有带摄影者署名的真实城市景观照片，仅作当地景观参考，不是路线实拍，也不代表已完成实地核验。其中 1 条完成实地核验，出发前请在地图确认通行。',
-      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw roads in WGS-84, with route coordinates converted to GCJ-02 at build time so they align directly with Gaode tiles. The Shunhuang Road photos were taken by Yolanda (Photo by Yolanda); routes in Beijing, Shanghai and Hong Kong, China carry credited real city photographs as local scenery references. They are not photographs of the routes themselves and do not mean the routes were field-checked. One route is field-checked; check a map before riding.');
+    T('路线来自 OpenStreetMap 真实路网 + SRTM30M 高程采样，原始路网为 WGS-84，路线数据在生成时已统一转换成高德所需的 GCJ-02，地图按此直接绘制。顺黄路照片由 Yolanda 拍摄（Photo by Yolanda）；北京、上海、中国香港的路线配有带摄影者署名的真实城市景观照片，仅作当地景观参考，不是路线实拍，也不代表已完成实地核验。其中 1 条完成实地核验，出发前请在地图确认通行。补给档位按沿途能否买到吃喝分为充足、有限、无三档，来自开放地图 POI，非逐一实地核验；停车点、加油站不算可靠补给。',
+      'Routes are generated from real OpenStreetMap roads + SRTM30M elevation, raw roads in WGS-84, with route coordinates converted to GCJ-02 at build time so they align directly with Gaode tiles. The Shunhuang Road photos were taken by Yolanda (Photo by Yolanda); routes in Beijing, Shanghai and Hong Kong, China carry credited real city photographs as local scenery references. They are not photographs of the routes themselves and do not mean the routes were field-checked. One route is field-checked; check a map before riding. Supply is graded good / limited / none by whether food and drinks can be bought along the way; it comes from open map POI data, not field-verified point by point. Parking and fuel stops do not count as reliable supplies.');
   document.getElementById('techTitle').textContent=T('技术说明（答辩可用）','Technical notes (for the interview)');
   document.getElementById('techBody').textContent=T(
     '推荐引擎：7 维特征（季节、景观偏好、难度适配、距离适配、实地核验、冷门度、平路偏好）线性加权打分，收到用户反馈后会用梯度下降重新训练（40 轮，学习率 0.06），演示初始权重为设定值；反馈可信度按认证骑友 3 / 普通 1 / 新用户 0.5、无证据 ×0.3、180 天衰减。提交反馈后模型重新学习，7 个权重与排名实时变化，页面顶部可视化展示。首页地图与导航均用 Leaflet 加载高德真实地图瓦片（GCJ-02），路线坐标在生成时已转成 GCJ-02，与高德瓦片直接对齐；顺黄路演示去掉了原始轨迹中的折返段，红点沿清理后的单程轨迹插值移动，语音采用预生成自然语音中英文双语播报。照片来自 Pexels 三城实景（同类景观参考，非路线实拍）。反馈与模型权重存于浏览器本地，演示用。',
